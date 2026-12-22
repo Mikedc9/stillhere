@@ -1,0 +1,17 @@
+{
+  "type": "stillhere:whiteout",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "stillhere:whiteout_plains",
+      "lakes": false,
+      "features": false,
+      "layers": [
+        { "block": "minecraft:bedrock", "height": 1 },
+        { "block": "minecraft:dirt", "height": 63 },
+        { "block": "stillhere:beta_grass_block", "height": 1 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

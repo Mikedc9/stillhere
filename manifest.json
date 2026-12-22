@@ -1,0 +1,25 @@
+{
+  "minecraft": {
+    "version": "1.21.1",
+    "modLoaders": [
+      {
+        "id": "neoforge-21.1.268",
+        "primary": true
+      }
+    ]
+  },
+  "manifestType": "minecraftModpack",
+  "manifestVersion": 1,
+  "name": "stillhere",
+  "version": "1.0.0",
+  "author": "Miguel",
+  "files": [
+    { "projectID": 388172, "fileID": 0, "required": true, "_comment": "GeckoLib 4.8.4 (1.21.1 NeoForge)" },
+    { "projectID": 1007594, "fileID": 0, "required": true, "_comment": "Veil 1.2.1 (1.21.1 NeoForge)" },
+    { "projectID": 554275, "fileID": 0, "required": false, "_comment": "Nostalgic Tweaks (1.21.1 NeoForge)" },
+    { "projectID": 914541, "fileID": 0, "required": false, "_comment": "Polytone (1.21.1 NeoForge)" },
+    { "projectID": 844662, "fileID": 0, "required": false, "_comment": "[EMF] Entity Model Features (1.21.1 NeoForge)" },
+    { "projectID": 568563, "fileID": 0, "required": false, "_comment": "[ETF] Entity Texture Features (1.21.1 NeoForge)" }
+  ],
+  "overrides": "overrides"
+}

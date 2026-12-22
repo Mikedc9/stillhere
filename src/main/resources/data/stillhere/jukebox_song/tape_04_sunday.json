@@ -1,0 +1,8 @@
+{
+  "comparator_output": 4,
+  "description": {
+    "translate": "jukebox_song.stillhere.tape_04_sunday"
+  },
+  "length_in_seconds": 122.0,
+  "sound_event": "stillhere:music.tape_04_sunday"
+}

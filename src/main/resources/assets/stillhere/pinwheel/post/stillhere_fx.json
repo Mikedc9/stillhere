@@ -1,0 +1,9 @@
+{
+  "stages": [
+    {
+      "type": "veil:blit",
+      "shader": "stillhere:stillhere_fx",
+      "in": "minecraft:main"
+    }
+  ]
+}

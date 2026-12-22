@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "blockbench": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\Miguel\\blockbench-mcp\\dist\\index.js"
+      ],
+      "env": {
+        "BLOCKBENCH_MCP_PORT": "8787"
+      }
+    },
+    "mcmodding": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\Miguel\\AppData\\Roaming\\npm\\node_modules\\mcmodding-mcp\\dist\\index.js"
+      ]
+    }
+  }
+}

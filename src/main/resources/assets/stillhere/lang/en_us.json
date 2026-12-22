@@ -1,0 +1,21 @@
+{
+  "itemGroup.stillhere": "stillhere",
+  "block.stillhere.beta_grass_block": "Old Grass Block",
+  "block.stillhere.void_seam_block": "Unloaded Seam",
+  "item.stillhere.tape_04_sunday": "Cassette — tape_04_sunday",
+  "item.stillhere.forgotten_page": "Forgotten Page",
+  "jukebox_song.stillhere.tape_04_sunday": "stillhere — tape_04_sunday",
+  "entity.stillhere.outline": "OUTLINE",
+  "entity.stillhere.blank_player": "BLANK_PLAYER",
+  "entity.stillhere.remember": "REMEMBER",
+  "entity.stillhere.null_chunk": "NULL_CHUNK",
+  "entity.stillhere.old_friend": "old_friend",
+  "entity.stillhere.the_host": "THE_HOST",
+  "stillhere.configuration.archive_settings": "Archive Settings",
+  "stillhere.configuration.pacePreset": "Pace Preset",
+  "stillhere.configuration.streamerPrivacyMode": "Streamer / Privacy Mode",
+  "stillhere.configuration.photosensitivityFlashGuard": "Photosensitivity / Flash Guard",
+  "stillhere.configuration.archiveFileOutput": "Archive File Output (stillhere_archive/)",
+  "stillhere.configuration.enableBetaWhiteout": "Enable Beta Whiteout Chase (#87)",
+  "stillhere.configuration.enableQuitInterception": "Enable First-Click Quit Interception"
+}

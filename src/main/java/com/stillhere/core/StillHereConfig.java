@@ -1,0 +1,95 @@
+package com.stillhere.core;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+import org.apache.commons.lang3.tuple.Pair;
+
+public final class StillHereConfig {
+    public enum PacePreset {
+        STANDARD_FAST_BURN(1.0, 20 * 60 * 180, true),   // ~3 hrs to climax
+        NINETY_MINUTE_RUSH(2.0, 20 * 60 * 90, true),    // ~90 min rush
+        SLOW_BURN(0.25, 20 * 60 * 720, true),           // ~12 hrs slow burn
+        MUSEUM_PEACEFUL(0.5, 20 * 60 * 240, false);     // No acute Snap jumpscares
+
+        public final double paceMultiplier;
+        public final long targetClimaxTicks;
+        public final boolean allowAcuteSnaps;
+
+        PacePreset(double paceMultiplier, long targetClimaxTicks, boolean allowAcuteSnaps) {
+            this.paceMultiplier = paceMultiplier;
+            this.targetClimaxTicks = targetClimaxTicks;
+            this.allowAcuteSnaps = allowAcuteSnaps;
+        }
+    }
+
+    public static final Common COMMON;
+    public static final ModConfigSpec SPEC;
+
+    static {
+        Pair<Common, ModConfigSpec> pair = new ModConfigSpec.Builder().configure(Common::new);
+        COMMON = pair.getLeft();
+        SPEC = pair.getRight();
+    }
+
+    public static final class Common {
+        public final ModConfigSpec.EnumValue<PacePreset> pacePreset;
+        public final ModConfigSpec.BooleanValue streamerPrivacyMode;
+        public final ModConfigSpec.BooleanValue photosensitivityFlashGuard;
+        public final ModConfigSpec.BooleanValue archiveFileOutput;
+        public final ModConfigSpec.BooleanValue enableBetaWhiteout;
+        public final ModConfigSpec.BooleanValue enableQuitInterception;
+
+        private Common(ModConfigSpec.Builder builder) {
+            builder.comment("Archive Settings — pacing, safety guardrails, and accessibility options for stillhere.")
+                    .push("archive_settings");
+
+            pacePreset = builder
+                    .comment("Overall pacing preset:",
+                            "STANDARD_FAST_BURN: ~2.5-3.5 hrs to climax (default)",
+                            "NINETY_MINUTE_RUSH: ~90 minutes compressed arc",
+                            "SLOW_BURN: ~12 hours extended playthrough",
+                            "MUSEUM_PEACEFUL: Atmospheric exploration with acute Snap jumpscares disabled")
+                    .defineEnum("pacePreset", PacePreset.STANDARD_FAST_BURN);
+
+            streamerPrivacyMode = builder
+                    .comment("Disables real-time wall-clock awareness (e.g. midnight check-ins) and OS/system name cues.")
+                    .define("streamerPrivacyMode", false);
+
+            photosensitivityFlashGuard = builder
+                    .comment("Replaces harsh strobe, monochrome invert, and blinding whiteout flashes with smooth dark audio blackouts.")
+                    .define("photosensitivityFlashGuard", false);
+
+            archiveFileOutput = builder
+                    .comment("Allows writing ARG text notes and desaturated snapshots strictly inside <game_dir>/stillhere_archive/.")
+                    .define("archiveFileOutput", true);
+
+            enableBetaWhiteout = builder
+                    .comment("Enables Event #87 (Whiteout) non-lethal Beta white-fog dimension pulls.")
+                    .define("enableBetaWhiteout", true);
+
+            enableQuitInterception = builder
+                    .comment("Enables theatrical first-click Quit/Pause retention events. Second click ALWAYS exits cleanly.")
+                    .define("enableQuitInterception", true);
+
+            builder.pop();
+        }
+    }
+
+    private StillHereConfig() {
+    }
+
+    public static PacePreset pace() {
+        return COMMON.pacePreset.get();
+    }
+
+    public static boolean isStreamerMode() {
+        return COMMON.streamerPrivacyMode.get();
+    }
+
+    public static boolean isFlashGuard() {
+        return COMMON.photosensitivityFlashGuard.get();
+    }
+
+    public static boolean isArchiveOutputEnabled() {
+        return COMMON.archiveFileOutput.get();
+    }
+}

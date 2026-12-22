@@ -1,0 +1,100 @@
+package com.stillhere.entities;
+
+import com.stillhere.core.ModSounds;
+import com.stillhere.core.StillHereNetworking;
+import com.stillhere.core.StillHereSavedData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
+
+/**
+ * OUTLINE: Taller, narrow matte fog-grey faceless silhouette.
+ * States: 0=idle, 1=head_tilt_15, 2=nod, 3=peripheral_lunge, 4=kneel_weep (Event #100 climax).
+ */
+public class OutlineEntity extends AbstractStillHereEntity {
+    public static final int STATE_IDLE = 0;
+    public static final int STATE_HEAD_TILT = 1;
+    public static final int STATE_NOD = 2;
+    public static final int STATE_LUNGE = 3;
+    public static final int STATE_KNEEL_WEEP = 4;
+
+    private int watchedTicks = 0;
+    private int witnessComfortTicks = 0;
+
+    public OutlineEntity(EntityType<? extends PathfinderMob> type, Level level) {
+        super(type, level);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) return;
+
+        Player nearest = this.level().getNearestPlayer(this, 48.0);
+        if (!(nearest instanceof ServerPlayer sp)) return;
+
+        // Face player gently unless kneeling
+        if (getAnimState() != STATE_KNEEL_WEEP) {
+            this.getLookControl().setLookAt(sp, 30.0F, 30.0F);
+        }
+
+        // Event #100 The Last Witness: standing peacefully beside kneeling OUTLINE for 15s pauses Corruption & opens Phase 5
+        if (getAnimState() == STATE_KNEEL_WEEP) {
+            if (this.distanceTo(sp) < 6.0) {
+                witnessComfortTicks++;
+                if (witnessComfortTicks == 100) {
+                    StillHereNetworking.sendViewport(sp, "you stayed...", 0xE6E6EA, 0, 80, 0.3f);
+                }
+                if (witnessComfortTicks == 300) {
+                    StillHereSavedData data = StillHereSavedData.get(sp.server);
+                    data.setCorruptionPausedByWitness(true);
+                    StillHereNetworking.syncState(sp, data);
+                    StillHereNetworking.sendViewport(sp, "the rain feels warmer when someone stands beside you.", 0xFFF2D6, 0, 120, 0.0f);
+                    StillHereNetworking.sendClientUi(sp, "CLOSURE_CHOICE", "", 0);
+                }
+            }
+            return;
+        }
+
+        // Direct stare detection for early stalking / peripheral Snap lunge
+        Vec3 look = sp.getLookAngle().normalize();
+        Vec3 toMe = this.getEyePosition().subtract(sp.getEyePosition()).normalize();
+        double dot = look.dot(toMe);
+        if (dot > 0.94 && this.distanceTo(sp) < 28.0) {
+            watchedTicks++;
+            if (watchedTicks == 10) {
+                setAnimState(STATE_HEAD_TILT);
+            }
+            if (watchedTicks > 35 && this.distanceTo(sp) < 14.0) {
+                setAnimState(STATE_LUNGE);
+                StillHereSavedData data = StillHereSavedData.get(sp.server);
+                StillHereNetworking.syncStateWithTransient(sp, data, 0, 1, 0.85f, 12, false, 0, 0, 0, false);
+                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_SNAP_BOOM.get(), SoundSource.HOSTILE, 0.9f, 0.95f);
+                this.discard();
+            } else if (watchedTicks > 55) {
+                this.discard();
+            }
+        }
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "main", 4, state -> {
+            return switch (getAnimState()) {
+                case STATE_HEAD_TILT -> state.setAndContinue(RawAnimation.begin().thenPlayAndHold("head_tilt_15"));
+                case STATE_NOD -> state.setAndContinue(RawAnimation.begin().thenPlay("nod"));
+                case STATE_LUNGE -> state.setAndContinue(RawAnimation.begin().thenPlay("peripheral_lunge"));
+                case STATE_KNEEL_WEEP -> state.setAndContinue(RawAnimation.begin().thenLoop("kneel_weep"));
+                default -> state.setAndContinue(RawAnimation.begin().thenLoop("idle"));
+            };
+        }));
+    }
+}

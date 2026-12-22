@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "stillhere:block/beta_grass_top",
+    "side": "stillhere:block/beta_grass_side",
+    "bottom": "minecraft:block/dirt"
+  }
+}

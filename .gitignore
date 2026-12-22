@@ -1,0 +1,27 @@
+# Gradle & build outputs
+build/
+.gradle/
+out/
+run/
+run-data/
+repo/
+
+# IDE & OS caches
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+bin/
+.DS_Store
+Thumbs.db
+
+# Downloaded third-party jars & runtime archives
+mods/
+resourcepacks/
+stillhere_archive/
+*.log
+*.hprof
