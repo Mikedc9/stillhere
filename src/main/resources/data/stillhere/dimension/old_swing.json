@@ -1,0 +1,13 @@
+{
+  "type": "stillhere:old_swing",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "stillhere:old_swing_hill",
+      "lakes": false,
+      "features": false,
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

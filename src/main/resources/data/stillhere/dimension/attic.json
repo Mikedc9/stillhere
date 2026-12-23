@@ -1,0 +1,22 @@
+{
+  "type": "stillhere:attic",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "stillhere:attic_rafters",
+      "lakes": false,
+      "features": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:dirt",
+          "height": 63
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "ambientocclusion": false,
+  "textures": {
+    "top": "stillhere:block/unloaded_grass_top",
+    "side": "stillhere:block/unloaded_grass_side",
+    "bottom": "minecraft:block/dirt"
+  }
+}

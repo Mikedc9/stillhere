@@ -17,12 +17,26 @@ public final class ModCreativeTabs {
             "stillhere",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.stillhere"))
-                    .icon(() -> new ItemStack(ModItems.TAPE_04_SUNDAY_DISC.get()))
+                    .icon(() -> new ItemStack(ModItems.FIELD_JOURNAL.get()))
                     .displayItems((params, output) -> {
+                        output.accept(ModItems.FIELD_JOURNAL.get());
                         output.accept(ModItems.TAPE_04_SUNDAY_DISC.get());
                         output.accept(ModItems.FORGOTTEN_PAGE.get());
                         output.accept(ModItems.BETA_GRASS_BLOCK_ITEM.get());
                         output.accept(ModItems.VOID_SEAM_BLOCK_ITEM.get());
+                        // All 12 v1.2.0 Glitched / Corrupted Blocks
+                        output.accept(ModItems.GLITCH_MISSING_BLOCK_ITEM.get());
+                        output.accept(ModItems.STATIC_STONE_ITEM.get());
+                        output.accept(ModItems.BLEEDING_COBBLE_ITEM.get());
+                        output.accept(ModItems.UNLOADED_GRASS_ITEM.get());
+                        output.accept(ModItems.PHANTOM_PLANK_ITEM.get());
+                        output.accept(ModItems.NULL_GLASS_ITEM.get());
+                        output.accept(ModItems.INVERTED_LOG_ITEM.get());
+                        output.accept(ModItems.FLICKER_LAMP_ITEM.get());
+                        output.accept(ModItems.CORRUPT_BARRIER_SEAM_ITEM.get());
+                        output.accept(ModItems.MEMORY_ASH_ITEM.get());
+                        output.accept(ModItems.WRONG_DOOR_ITEM.get());
+                        output.accept(ModItems.VOID_LIQUID_ITEM.get());
                     })
                     .build()
     );

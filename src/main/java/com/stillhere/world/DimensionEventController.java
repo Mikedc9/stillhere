@@ -83,7 +83,7 @@ public final class DimensionEventController {
         return dim.location().getNamespace().equals(StillHereMod.MOD_ID);
     }
 
-    private static void saveReturnAnchorIfNeeded(ServerPlayer player, StillHereSavedData data) {
+    static void saveReturnAnchorIfNeeded(ServerPlayer player, StillHereSavedData data) {
         if (!isStillHereDimension(player.serverLevel().dimension())) {
             data.setWhiteoutReturn(
                     player.serverLevel().dimension().location().toString(),
@@ -93,8 +93,34 @@ public final class DimensionEventController {
         }
     }
 
+    /**
+     * Clean Mid-Teleport Persistence: if the player logs out or crashes inside ANY stillhere:* dimension,
+     * safely restore them to their saved origin coordinates (solid-ground checked) with zero permanent stranding!
+     */
+    public static void handleRelogInStillHereDimension(ServerPlayer player, StillHereSavedData data) {
+        SESSIONS.remove(player.getUUID());
+        ExtendedRealmsController.clearSession(player.getUUID());
+        StillHereNetworking.sendClientUi(player, "CLEAR_TRANSIENT", "", 0);
+        boolean ok = returnToOrigin(player, false);
+        if (ok) {
+            StillHereNetworking.sendFakeSubtitle(player, "You drifted back while the screen was dark", 0, 0, 0, 85);
+        }
+    }
+
+    // Delegation for all 9 new v1.2.0 teleport realms (#119-#127)
+    public static boolean enterNarrowHall(ServerPlayer player) { return ExtendedRealmsController.enterNarrowHall(player); }
+    public static boolean enterEndlessBasement(ServerPlayer player) { return ExtendedRealmsController.enterEndlessBasement(player); }
+    public static boolean enterAttic(ServerPlayer player) { return ExtendedRealmsController.enterAttic(player); }
+    public static boolean enterStaticClearing(ServerPlayer player) { return ExtendedRealmsController.enterStaticClearing(player); }
+    public static boolean enterTreehouse(ServerPlayer player) { return ExtendedRealmsController.enterTreehouse(player); }
+    public static boolean enterLastCampfire(ServerPlayer player) { return ExtendedRealmsController.enterLastCampfire(player); }
+    public static boolean enterUnpackedBedroom(ServerPlayer player) { return ExtendedRealmsController.enterUnpackedBedroom(player); }
+    public static boolean enterQuietPier(ServerPlayer player) { return ExtendedRealmsController.enterQuietPier(player); }
+    public static boolean enterOldSwing(ServerPlayer player) { return ExtendedRealmsController.enterOldSwing(player); }
+
     public static boolean returnToOrigin(ServerPlayer player, boolean giveBetaGrassProof) {
         SESSIONS.remove(player.getUUID());
+        ExtendedRealmsController.clearSession(player.getUUID());
         StillHereSavedData data = StillHereSavedData.get(player.server);
         ServerLevel targetLevel = player.server.getLevel(Level.OVERWORLD);
         double rx = 0.5, ry = 80.0, rz = 0.5;
@@ -104,7 +130,7 @@ public final class DimensionEventController {
             ResourceLocation dimRl = ResourceLocation.tryParse(data.getWhiteoutReturnDim());
             if (dimRl != null) {
                 ServerLevel saved = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimRl));
-                if (saved != null) targetLevel = saved;
+                if (saved != null && !isStillHereDimension(saved.dimension())) targetLevel = saved;
             }
             rx = data.getWhiteoutReturnX();
             ry = data.getWhiteoutReturnY();
@@ -112,8 +138,19 @@ public final class DimensionEventController {
             yaw = data.getWhiteoutReturnYaw();
             pitch = data.getWhiteoutReturnPitch();
             data.clearWhiteoutReturn();
+        } else if (targetLevel != null) {
+            BlockPos sp = data.getAnchorOr(targetLevel.getSharedSpawnPos());
+            rx = sp.getX() + 0.5;
+            ry = sp.getY();
+            rz = sp.getZ() + 0.5;
         }
         if (targetLevel == null) return false;
+
+        // Solid-ground & headroom safety check so returning NEVER drops the player inside stone or void!
+        BlockPos safePos = SafePlacementHelper.findSafeGround(targetLevel, BlockPos.containing(rx, ry, rz), 8);
+        rx = safePos.getX() + 0.5;
+        ry = safePos.getY();
+        rz = safePos.getZ() + 0.5;
 
         DimensionTransition transition = new DimensionTransition(
                 targetLevel, new Vec3(rx, ry, rz), Vec3.ZERO, yaw, pitch, DimensionTransition.DO_NOTHING);
@@ -126,6 +163,7 @@ public final class DimensionEventController {
                 targetLevel.setBlock(under, ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
             }
         }
+        StillHereNetworking.sendClientUi(returned, "CLEAR_TRANSIENT", "", 0);
         StillHereNetworking.syncState(returned, data);
         return true;
     }
@@ -139,6 +177,8 @@ public final class DimensionEventController {
 
         StillHereSavedData data = StillHereSavedData.get(player.server);
         saveReturnAnchorIfNeeded(player, data);
+        data.setActiveTeleportKind("old_house");
+        data.visitRealm("old_house");
         data.setEvent101Fired(true);
 
         // Soft muted tape click (no loud jump)
@@ -257,6 +297,8 @@ public final class DimensionEventController {
 
         StillHereSavedData data = StillHereSavedData.get(player.server);
         saveReturnAnchorIfNeeded(player, data);
+        data.setActiveTeleportKind("zero_light");
+        data.visitRealm("zero_light");
         data.setEvent102Fired(true);
 
         SoundDirector.playSfx(player, ModSounds.SFX_FUSE_POP.get(), 1.1f, 0.9f);
@@ -351,6 +393,8 @@ public final class DimensionEventController {
 
         StillHereSavedData data = StillHereSavedData.get(player.server);
         saveReturnAnchorIfNeeded(player, data);
+        data.setActiveTeleportKind("before_loaded");
+        data.visitRealm("before_loaded");
         data.setEvent103Fired(true);
 
         SoundDirector.playSfx(player, ModSounds.SFX_GLASS_SHATTER_SCARE.get(), 1.0f, 0.85f);
@@ -409,6 +453,10 @@ public final class DimensionEventController {
     // PER-TICK SETPIECE CHOREOGRAPHY
     // =========================================================================
     public static void tick(ServerLevel level, ServerPlayer player, StillHereSavedData data) {
+        if (ExtendedRealmsController.hasActiveSession(player.getUUID())) {
+            ExtendedRealmsController.tick(level, player, data);
+            return;
+        }
         Session s = SESSIONS.get(player.getUUID());
         if (s == null) return;
 
@@ -610,10 +658,13 @@ public final class DimensionEventController {
     @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer sp)) return;
-        if (!sp.serverLevel().dimension().equals(OLD_HOUSE_DIM)) return;
-        Session s = SESSIONS.get(sp.getUUID());
-        if (s != null && "old_house".equals(s.kind)) {
-            triggerOldHouseProvocation(sp.serverLevel(), sp, StillHereSavedData.get(sp.server), s);
+        if (sp.serverLevel().dimension().equals(OLD_HOUSE_DIM)) {
+            Session s = SESSIONS.get(sp.getUUID());
+            if (s != null && "old_house".equals(s.kind)) {
+                triggerOldHouseProvocation(sp.serverLevel(), sp, StillHereSavedData.get(sp.server), s);
+            }
+        } else if (isStillHereDimension(sp.serverLevel().dimension())) {
+            ExtendedRealmsController.onMemoryRealmBlockBreak(sp);
         }
     }
 

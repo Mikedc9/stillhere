@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:hollow_lighthouse",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4200123,
+    "spacing": 38,
+    "separation": 16
+  }
+}

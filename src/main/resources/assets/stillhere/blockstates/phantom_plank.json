@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "phased=false": {
+      "model": "stillhere:block/phantom_plank"
+    },
+    "phased=true": {
+      "model": "stillhere:block/phantom_plank_phased"
+    }
+  }
+}

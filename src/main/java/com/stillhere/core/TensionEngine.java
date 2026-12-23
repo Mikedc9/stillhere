@@ -1,21 +1,32 @@
 package com.stillhere.core;
 
+import com.stillhere.audio.SoundDirector;
 import com.stillhere.memory.ArchiveSandbox;
 import com.stillhere.memory.MemoryBuffer;
+import com.stillhere.world.DimensionEventController;
+import com.stillhere.world.SafePlacementHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.TorchBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -23,19 +34,19 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Core background 5-meter tension/decay engine & habit profiler.
- * Implements the INVERTED emotional curve:
- *  - Early (Phases 0-1): High Terror/Snap, short Mercy Windows, aggressive hostility.
- *  - Mid   (Phase 2): Crack in the Mask — Cling & Guilt climb rapidly, Corruption accelerates.
- *  - Late  (Phases 3-4): Terror tapers down into overwhelming Ache, Guilt, and existential stillness.
- *  - End   (Phase 5): Quiet Closure.
+ * Core background 5-meter tension/decay engine, habit profiler, Field Journal delivery,
+ * empathetic vs. aggressive player agency feedback, and clean mid-teleport reload safety.
  */
 public final class TensionEngine {
     private static final Map<UUID, Vec3> LAST_POS = new HashMap<>();
+    private static final Map<UUID, Long> LAST_PAUSE_TICK = new HashMap<>();
+    private static final Map<UUID, Integer> RAPID_PAUSE_BURST = new HashMap<>();
+    private static final Map<UUID, Long> LAST_EMPATHY_TICK = new HashMap<>();
     private static int tickCounter = 0;
 
     @SubscribeEvent
@@ -53,13 +64,16 @@ public final class TensionEngine {
         if (tickCounter % 20 == 0 && data.getPhase() < 5) {
             long scaledAdd = Math.max(1L, Math.round(20 * mult));
             data.incrementActivePlayTicks(scaledAdd);
-            updatePhaseAndMeters(data);
+            long gameTime = server.overworld().getGameTime();
+            updatePhaseAndMeters(data, gameTime);
         }
 
         for (ServerPlayer player : players) {
             ServerLevel level = player.serverLevel();
             MemoryBuffer mem = data.getMemoryBuffer();
-            mem.setSpawnPos(player.blockPosition());
+            if (!DimensionEventController.isStillHereDimension(level.dimension())) {
+                mem.setSpawnPos(player.blockPosition());
+            }
 
             // Record movement snapshot every 5 ticks (4Hz -> 40s rolling buffer)
             if (tickCounter % 5 == 0) {
@@ -81,13 +95,18 @@ public final class TensionEngine {
                 }
             }
 
+            // Give Field Journal subtly early on (around 90s or upon setting up shelter)
+            if (!data.isFieldJournalGiven() && data.getActivePlayTicks() > 20 * 90 && tickCounter % 40 == 0) {
+                giveFieldJournalSubtly(player, data);
+            }
+
             // Capture harmless desaturated Day 1 snapshot early in Hour 1
             if (!data.isDayOneSnapshotTaken() && data.getActivePlayTicks() > 20 * 120 && tickCounter % 200 == 0) {
                 data.setDayOneSnapshotTaken(true);
                 StillHereNetworking.sendClientUi(player, "DAY1_SNAPSHOT", "", 0);
             }
 
-            // Delegate to Slice 4 (structures/corruption/Whiteout) & Slice 5 (100-event Director)
+            // Delegate to world slice ticker & EventDirector
             SliceHooks.worldSliceTicker.tick(level, player, data);
             SliceHooks.eventDirectorTicker.tick(level, player, data);
 
@@ -98,7 +117,18 @@ public final class TensionEngine {
         }
     }
 
-    private static void updatePhaseAndMeters(StillHereSavedData data) {
+    public static void giveFieldJournalSubtly(ServerPlayer player, StillHereSavedData data) {
+        if (data.isFieldJournalGiven()) return;
+        data.setFieldJournalGiven(true);
+        ItemStack journal = new ItemStack(ModItems.FIELD_JOURNAL.get());
+        if (!player.getInventory().add(journal)) {
+            player.drop(journal, false);
+        }
+        player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.7f, 0.9f);
+        StillHereNetworking.sendFakeSubtitle(player, "An old Field Journal is tucked in your bag", 0, 0, 0, 80);
+    }
+
+    private static void updatePhaseAndMeters(StillHereSavedData data, long gameTime) {
         if (data.getClosureMode() != StillHereSavedData.ClosureMode.NONE) {
             data.setPhase(5);
             return;
@@ -117,35 +147,35 @@ public final class TensionEngine {
             data.setPhase(targetPhase);
         }
 
-        // Inverted emotional curve meter drift per second
+        boolean corrPaused = data.isCorruptionPaused(gameTime);
         switch (data.getPhase()) {
             case 0 -> {
-                data.addTerror(0.05);          // Keep Terror HOT early
+                data.addTerror(0.05);
                 data.addAche(0.015);
-                data.addCorruption(0.012);
+                if (!corrPaused) data.addCorruption(0.012);
             }
             case 1 -> {
-                data.addTerror(0.06);          // Peak hostility
+                data.addTerror(0.06);
                 data.addAche(0.03);
                 data.addCling(0.025);
-                data.addCorruption(0.025);
+                if (!corrPaused) data.addCorruption(0.025);
             }
             case 2 -> {
-                data.addTerror(-0.02);         // Mask begins cracking
+                data.addTerror(-0.02);
                 data.addAche(0.055);
                 data.addCling(0.045);
-                data.addCorruption(0.035);
+                if (!corrPaused) data.addCorruption(0.035);
             }
             case 3 -> {
-                data.addTerror(-0.06);         // Jumpscares taper into dread
+                data.addTerror(-0.06);
                 data.addAche(0.075);
                 data.addGuilt(0.02, null);
-                data.addCorruption(0.04);
+                if (!corrPaused) data.addCorruption(0.04);
             }
             case 4 -> {
-                data.addTerror(-0.08);         // Quiet, devastating climax
+                data.addTerror(-0.08);
                 data.addAche(0.09);
-                data.addCorruption(0.035);
+                if (!corrPaused) data.addCorruption(0.035);
             }
         }
     }
@@ -154,12 +184,28 @@ public final class TensionEngine {
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             StillHereSavedData data = StillHereSavedData.get(sp.server);
+
+            // Clean Mid-Teleport Persistence: if logged out or crashed inside ANY stillhere:* dimension, restore cleanly!
+            if (DimensionEventController.isStillHereDimension(sp.serverLevel().dimension())) {
+                DimensionEventController.handleRelogInStillHereDimension(sp, data);
+                return;
+            }
+
             data.getMemoryBuffer().setSpawnPos(sp.blockPosition());
             if (data.getQuitAttempts() > 0 && data.getPhase() < 5) {
-                // Rejoining after leaving raises Cling
                 data.addCling(6.0);
                 data.getMemoryBuffer().recordGuiltAction("left and came back");
             }
+            StillHereNetworking.syncState(sp, data);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            StillHereSavedData data = StillHereSavedData.get(sp.server);
+            // Clear stuck client transient visual states cleanly across dimension swaps
+            StillHereNetworking.sendClientUi(sp, "CLEAR_TRANSIENT", "", 0);
             StillHereNetworking.syncState(sp, data);
         }
     }
@@ -177,13 +223,22 @@ public final class TensionEngine {
             mem.setDayOneHolePos(pos);
         }
 
-        // Breaking torches or planks near anchor/unfinished structures raises Guilt
-        if (event.getState().getBlock() instanceof TorchBlock && data.getPhase() >= 1 && data.getPhase() < 5) {
-            data.addGuilt(1.5, "put out a light at " + pos.toShortString());
-        } else if (event.getState().is(BlockTags.PLANKS) && data.getPhase() >= 2 && data.getPhase() < 5) {
-            data.incrementBrokenStructures();
-            if (data.getBrokenStructures() % 4 == 0) {
-                data.addGuilt(2.5, "tore down old oak planks");
+        if (data.getPhase() < 5) {
+            if (event.getState().getBlock() instanceof TorchBlock && data.getPhase() >= 1) {
+                data.addGuilt(1.5, "put out a light at " + pos.toShortString());
+            } else if (event.getState().getBlock() instanceof LanternBlock || event.getState().is(BlockTags.FLOWERS)) {
+                BlockPos anchor = data.getAnchorOr(pos);
+                if (!pos.closerThan(anchor, 18.0)) {
+                    data.addGuilt(3.0, "tore up something left for someone else");
+                    data.addTerror(4.0);
+                    data.addCorruption(1.5);
+                }
+            } else if (event.getState().is(BlockTags.PLANKS) && data.getPhase() >= 2) {
+                data.incrementBrokenStructures();
+                if (data.getBrokenStructures() % 4 == 0) {
+                    data.addGuilt(2.5, "tore down old oak planks");
+                    data.addTerror(3.0);
+                }
             }
         }
 
@@ -198,18 +253,72 @@ public final class TensionEngine {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         StillHereSavedData data = StillHereSavedData.get(sp.server);
         MemoryBuffer mem = data.getMemoryBuffer();
+        BlockPos pos = event.getPos();
+
         if (event.getPlacedBlock().getBlock() instanceof TorchBlock) {
-            mem.recordTorch(event.getPos());
+            mem.recordTorch(pos);
         }
         if (event.getPlacedBlock().is(BlockTags.BEDS)) {
-            mem.setBedPos(event.getPos());
-            mem.setAnchorBasePos(event.getPos());
+            mem.setBedPos(pos);
+            mem.setAnchorBasePos(pos);
+            giveFieldJournalSubtly(sp, data);
         } else if (event.getPlacedBlock().is(BlockTags.PLANKS) || event.getPlacedBlock().is(Blocks.COBBLESTONE)) {
             mem.setSignatureBlockId(BuiltInRegistries.BLOCK.getKey(event.getPlacedBlock().getBlock()).toString());
             if (mem.getAnchorBasePos() == null) {
-                mem.setAnchorBasePos(event.getPos());
+                mem.setAnchorBasePos(pos);
             }
         }
+
+        // Empathetic Player Action Feedback: placing a flower or lantern away from your own bed/at ruins
+        if (data.getPhase() < 5 && (event.getPlacedBlock().is(BlockTags.FLOWERS) || event.getPlacedBlock().getBlock() instanceof LanternBlock)) {
+            BlockPos anchor = data.getAnchorOr(pos);
+            long now = sp.serverLevel().getGameTime();
+            long last = LAST_EMPATHY_TICK.getOrDefault(sp.getUUID(), 0L);
+            if (!pos.closerThan(anchor, 16.0) && now - last > 20 * 45) {
+                LAST_EMPATHY_TICK.put(sp.getUUID(), now);
+                triggerEmpathyReward(sp, data, pos, "Left a quiet light where nobody had been in a long time.");
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onItemToss(ItemTossEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer sp)) return;
+        ItemEntity ie = event.getEntity();
+        ItemStack st = ie.getItem();
+        boolean isDogFood = st.is(Items.BONE) || st.is(Items.BEEF) || st.is(Items.COOKED_BEEF)
+                || st.is(Items.PORKCHOP) || st.is(Items.COOKED_PORKCHOP) || st.is(Items.BREAD);
+        if (!isDogFood) return;
+
+        ServerLevel level = sp.serverLevel();
+        List<Wolf> wolves = level.getEntitiesOfClass(Wolf.class, new AABB(sp.blockPosition()).inflate(8.0));
+        if (!wolves.isEmpty()) {
+            StillHereSavedData data = StillHereSavedData.get(sp.server);
+            long now = level.getGameTime();
+            long last = LAST_EMPATHY_TICK.getOrDefault(sp.getUUID(), 0L);
+            if (now - last > 20 * 30) {
+                LAST_EMPATHY_TICK.put(sp.getUUID(), now);
+                triggerEmpathyReward(sp, data, wolves.get(0).blockPosition(), "Shared food with a waiting wolf.");
+            }
+        }
+    }
+
+    public static void triggerEmpathyReward(ServerPlayer player, StillHereSavedData data, BlockPos pos, String journalNote) {
+        ServerLevel level = player.serverLevel();
+        data.incrementEmpathyCount();
+        data.addGuilt(-5.0, null);
+        data.addAche(-2.5);
+        data.addTerror(-6.0);
+        data.pauseCorruptionFor(level.getGameTime(), 20L * 120L); // 2-minute Corruption freeze
+        if (journalNote != null && !journalNote.isBlank()) {
+            data.addJournalNote(journalNote);
+        }
+        level.sendParticles(ParticleTypes.END_ROD,
+                pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5,
+                14, 0.45, 0.55, 0.45, 0.015);
+        SoundDirector.playSfx(player, ModSounds.SFX_WARM_CHIME.get(), 0.72f, 1.0f);
+        StillHereNetworking.sendFakeSubtitle(player, "Warm dust motes drift upward (Corruption hushed)", 0, 0.5, 1, 75);
+        StillHereNetworking.syncState(player, data);
     }
 
     @SubscribeEvent
@@ -223,6 +332,10 @@ public final class TensionEngine {
         if (state.is(BlockTags.BEDS)) {
             data.getMemoryBuffer().setBedPos(event.getPos());
             data.getMemoryBuffer().setAnchorBasePos(event.getPos());
+            giveFieldJournalSubtly(sp, data);
+        }
+        if (event.getLevel().getBlockEntity(event.getPos()) instanceof SignBlockEntity) {
+            data.incrementArgSignsRead();
         }
     }
 
@@ -233,6 +346,7 @@ public final class TensionEngine {
             if (data.getPhase() >= 5) return;
             if (event.getEntity() instanceof Wolf) {
                 data.addGuilt(9.0, "killed a wolf that was only waiting");
+                data.addTerror(8.0);
             } else if (event.getEntity() instanceof Animal) {
                 data.addGuilt(2.0, "killed a quiet " + event.getEntity().getType().getDescription().getString());
             }
@@ -256,6 +370,22 @@ public final class TensionEngine {
             case "PAUSE_OPENED" -> {
                 data.incrementPauseCount();
                 data.getMemoryBuffer().addPauseTicks(Math.max(20, payload.intArg()));
+                long now = sp.serverLevel().getGameTime();
+                long prev = LAST_PAUSE_TICK.getOrDefault(sp.getUUID(), 0L);
+                LAST_PAUSE_TICK.put(sp.getUUID(), now);
+                if (now - prev < 20 * 12) {
+                    int burst = RAPID_PAUSE_BURST.merge(sp.getUUID(), 1, Integer::sum);
+                    if (burst >= 3 && data.getPhase() < 5) {
+                        RAPID_PAUSE_BURST.put(sp.getUUID(), 0);
+                        data.addTerror(7.0);
+                        data.addCling(7.0);
+                        data.addGuilt(3.0, "kept spamming ESC while it was speaking");
+                        StillHereNetworking.sendViewport(sp, "PAUSING DOESN'T MAKE IT LEAVE.", 0xFFD6D6, 0, 65, 2.5f);
+                        SoundDirector.playSfx(sp, ModSounds.SFX_STATIC_SNAP.get(), 0.7f, 0.9f);
+                    }
+                } else {
+                    RAPID_PAUSE_BURST.put(sp.getUUID(), 1);
+                }
                 if (data.getPhase() < 5) {
                     data.addCling(3.5);
                     if (data.getPauseCount() % 3 == 0) {

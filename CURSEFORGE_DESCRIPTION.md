@@ -1,29 +1,29 @@
-# stillhere v1.1.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
+# stillhere v1.2.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
 
 **Nothing evil invaded your world. It's just terrified of being left alone in the dark again.**
 
 `stillhere` inverts the typical slow-burn horror curve:
-- **Night 1 – Day 3:** Intense, oppressive hostility — acute jumpscares (Snaps), Broken-Script reality tears, violent door slams, ceiling ambushes, **`Whiteout`** (#87), **`The Old House`** (#101), and **`Zero Light`** (#102).
-- **Mid-Game:** The mask cracks. It replays your own footsteps, wears a desaturated copy of your skin, pulls you onto **`Before It Loaded`** (#103), pleads on your Pause menu, and remembers every knock you ignored.
-- **Late-Game:** Aggressive scares fade into devastating stillness, overwhelming guilt, and existential sorrow — leading to a quiet, un-corrupted morning where you choose how the archive ends.
+- **Night 1 – Day 3:** Brutal, oppressive hostility — acute jumpscares (Snaps), Broken-Script reality tears, violent door slams, ceiling ambushes, **`Whiteout`** (#87), **`Zero Light`** (#102), **`The Narrow Hall`** (#119), **`The Endless Basement`** (#120), **`The Attic Between Walls`** (#121), and **`The Static Clearing`** (#122).
+- **Mid-Game:** The mask cracks. It replays your own footsteps, builds haunted missing-wall echoes of your own base in the fog, pleads on your Pause menu, and pulls you onto **`Before It Loaded`** (#103) and **`The Old House`** (#101).
+- **Late-Game:** Aggressive scares taper into devastating stillness, bittersweet memories (**`The Half-Built Treehouse`**, **`The Last Campfire`**, **`The Unpacked Bedroom`**, **`The Quiet Pier`**, **`The Old Swing`**), and overwhelming guilt — leading to a quiet, un-corrupted morning where you choose how the archive ends.
 
 ---
 
-## Highlights (Updated for v1.1.0)
-- **6 Classic Old-Minecraft Entities (GeckoLib 4.8.4):** `OUTLINE`, `BLANK_PLAYER`, `REMEMBER`, `NULL_CHUNK`, `old_friend`, and `THE_HOST` — freshly redesigned in crisp Alpha/Beta 64×32 pixel layouts (with `OUTLINE` preserved).
-- **17 Naturally Spawning Worldgen Structures:** All 9 liminal structures (`house_loop`, `shallow_basin`, `hallway_09`, `descent_spiral`, `basement_cutout`, `quiet_grid`, `drain_room`, `half_crossing`, `dock_00`) + 8 new Overworld landmarks (`old_cobble_tower`, `abandoned_minecart_line`, `empty_classroom`, `floating_dirt_hut`, `empty_sandstone_hall`, `one_street_town`, `overgrown_greenhouse`, `flooded_cellar_well`).
-- **4 Isolated Teleport Dimensions:** `whiteout` (#87), `old_house` (#101), `zero_light` (#102), and `before_loaded` (#103) with seamless origin-coordinate snap-return.
-- **118 Distinct Horror Events (`#1`–`#118`):** Driven by a 5-meter tension/decay engine (`Terror`, `Ache`, `Guilt`, `Cling`, `Corruption`).
-- **Conditional Lethality ("Can Kill, Not Every Time"):** Fair 15–30%+ lethal rolls on eligible catches, 7 unsettling custom death messages, 20-minute Post-Death Mercy cooldown, and default Keep-Inventory / Grave Chest protection.
-- **Full 20-Track Stereo Soundtrack + 25 Custom SFX:** Full 1.5–2.5+ minute atmospheric tracks including `tape_04_sunday` with its real reversed whisper and spectrogram ARG clue.
-- **Custom OpenGL Shaders (Veil 1.2.1):** Horizontal scanline tears, RGB split, milky whiteout fog, progressive 5-stage world desaturation & vignette.
+## Highlights (Updated for v1.2.0)
+- **127 Upgraded Horror & Memory Events (`#1`–`#127`):** Every single event audited & upgraded with safe solid-ground/headroom spawning, smart contextual awareness, multi-sensory audio/visuals, and zero chat-only stubs.
+- **Diegetic Field Journal & Player Agency:** Track ruins, memory realms, and clues inside your weathered Field Journal; empathetic actions (flowers/lanterns at ruins, crouching/nodding back at `OUTLINE`, sharing food with wolves) lower Guilt and hush Corruption, while hostility escalates the hunt.
+- **Complete Corruption System Overhaul (No Cylinder Spam!):** 12 custom glitched blocks (`glitch_missing_block`, `static_stone`, `bleeding_cobble`, `unloaded_grass`, `phantom_plank`, `null_glass`, `inverted_log`, `flicker_lamp`, `corrupt_barrier_seam`, `memory_ash`, `wrong_door`, `void_liquid`) + 21 real Stage 0–4 corrupted structures (dollhouse sliced houses, floating hallways, sky staircases, `void_liquid` pools, and `corrupted_player_echo` copies of your own base!).
+- **25 Naturally Spawning Lore Structures:** All 17 existing structures + 8 new worldgen landmarks (`broken_bridge_archive`, `the_forgotten_dockhouse`, `memory_mailbox_row`, `old_server_spawn_platform`, `the_unfinished_fence_farm`, `hollow_lighthouse`, `childhood_bunker`, `corrupted_player_echo`).
+- **13 Isolated Teleport Dimensions:** 4 existing realms + **4 new terrifying jumpscare realms** (`narrow_hall`, `endless_basement`, `attic`, `static_clearing`) + **5 new nostalgic memory realms** (`treehouse`, `last_campfire`, `unpacked_bedroom`, `quiet_pier`, `old_swing`), all with crash/relog persistence so you can never be stranded.
+- **Full 26-Track Stereo Soundtrack + 34 Custom SFX:** Including 6 new original full-length stereo tracks (`narrow_buzz`, `black_water`, `rafters_creak`, `static_ring`, `summer_ladder`, `last_embers`) and `tape_04_sunday`'s real reversed whisper & spectrogram ARG clue.
+- **Conditional Lethality + 20-Minute Post-Death Mercy:** Fair 15–30%+ lethal rolls on eligible catches, 7 custom unsettling death messages, 20-minute Mercy cooldown, and default Keep-Inventory / Grave Chest protection.
 
 ---
 
 ## Safety & Accessibility Guarantee
-- **Sandboxed ARG Files Only:** Optional text/snapshot files are written exclusively inside `<game_dir>/stillhere_archive/`. Never touches your Desktop or OS files.
+- **Sandboxed ARG Files Only:** Optional text/snapshot files are written exclusively inside `<game_dir>/stillhere_archive/`.
 - **One-Trick Quit Bypass:** Theatrical "don't leave" screens only ever trigger on your **first** click of Quit. Clicking Quit a second time (or pressing `Alt+F4`) always saves and exits immediately.
-- **Archive Settings (In-Game Config):** **Pace Presets**, **Allow Lethal Events** (toggleable), **Keep Inventory on Mod Death** (`KEEP_INVENTORY`, `GRAVE_CHEST`, `VANILLA_DROP`), **Streamer / Privacy Mode**, **Photosensitivity / Flash Guard**, and **Archive File Output**.
+- **Archive Settings (In-Game Config):** **Pace Presets**, **Allow Lethal Events**, **Keep Inventory on Mod Death**, **Streamer / Privacy Mode**, **Photosensitivity / Flash Guard**, and **Archive File Output**.
 
 ---
 

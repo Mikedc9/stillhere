@@ -13,19 +13,29 @@ import com.stillhere.entities.OutlineEntity;
 import com.stillhere.entities.TheHostEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.Filterable;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.vehicle.Minecart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.RedstoneWallTorchBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -69,6 +79,20 @@ public final class LiminalStructureManager {
             case "one_street_town" -> { buildOneStreetTown(level, origin, exit); yield true; }
             case "overgrown_greenhouse" -> { buildOvergrownGreenhouse(level, origin, exit); yield true; }
             case "flooded_cellar_well" -> { buildFloodedCellarWell(level, origin, exit); yield true; }
+            // v1.2.0 — 8 New Lore-Rich Structures (#18 - #25 -> 25 Total)
+            case "broken_bridge_archive" -> { buildBrokenBridgeArchive(level, origin, exit); yield true; }
+            case "the_forgotten_dockhouse" -> { buildForgottenDockhouse(level, origin, exit); yield true; }
+            case "memory_mailbox_row" -> { buildMemoryMailboxRow(level, player, origin, exit); yield true; }
+            case "old_server_spawn_platform" -> { buildOldServerSpawnPlatform(level, origin, exit); yield true; }
+            case "the_unfinished_fence_farm" -> { buildUnfinishedFenceFarm(level, origin, exit); yield true; }
+            case "hollow_lighthouse" -> { buildHollowLighthouse(level, origin, exit); yield true; }
+            case "childhood_bunker" -> { buildChildhoodBunker(level, origin, exit); yield true; }
+            case "corrupted_player_echo" -> {
+                StillHereSavedData data = StillHereSavedData.get(player.server);
+                CorruptionEngine.buildCorruptedPlayerEcho(level, player, data, origin);
+                registerZone("corrupted_player_echo", origin, exit, 16);
+                yield true;
+            }
             default -> false;
         };
     }
@@ -532,6 +556,194 @@ public final class LiminalStructureManager {
         registerZone("flooded_cellar_well", cellar.offset(2, 2, 8), exit, 22);
     }
 
+    // =========================================================================
+    // v1.2.0 — 8 NEW LORE-RICH STRUCTURES (#18 - #25 -> 25 TOTAL)
+    // =========================================================================
+
+    private static ItemStack loreBook(String title, String author, String... pages) {
+        ItemStack stack = new ItemStack(Items.WRITTEN_BOOK);
+        List<Filterable<Component>> list = new ArrayList<>();
+        for (String pg : pages) list.add(Filterable.passThrough((Component) Component.literal(pg)));
+        stack.set(DataComponents.WRITTEN_BOOK_CONTENT,
+                new WrittenBookContent(Filterable.passThrough(title), author, 0, list, true));
+        return stack;
+    }
+
+    // 18. broken_bridge_archive (The Half-Bridge That Stopped)
+    private static void buildBrokenBridgeArchive(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int x = 0; x < 19; x++) {
+            if (x >= 6 && x <= 12) continue; // 7 blocks short of meeting in the middle!
+            for (int z = 0; z < 5; z++) {
+                level.setBlock(o.offset(x, 1, z), Blocks.COBBLESTONE.defaultBlockState(), 3);
+                level.setBlock(o.offset(x, 2, z), (z == 0 || z == 4 ? Blocks.COBBLESTONE_WALL : Blocks.OAK_PLANKS).defaultBlockState(), 3);
+            }
+            if (x == 0 || x == 5 || x == 13 || x == 18) {
+                level.setBlock(o.offset(x, 0, 0), Blocks.COBBLESTONE.defaultBlockState(), 3);
+                level.setBlock(o.offset(x, 0, 4), Blocks.COBBLESTONE.defaultBlockState(), 3);
+            }
+        }
+        WorldSignHelper.placeSign(level, o.offset(1, 3, 2), 12, "i'll finish", "my half", "later", "");
+        ItemStack brokenIron = new ItemStack(Items.IRON_PICKAXE);
+        brokenIron.setDamageValue(brokenIron.getMaxDamage() / 2);
+        WorldSignHelper.placeChest(level, o.offset(14, 3, 2), List.of(brokenIron, new ItemStack(Items.COBBLESTONE, 7)));
+        level.setBlock(o.offset(13, 3, 1), Blocks.COBBLESTONE.defaultBlockState(), 3);
+        registerZone("broken_bridge_archive", o.offset(9, 2, 2), exit, 22);
+    }
+
+    // 19. the_forgotten_dockhouse (Bait & Tackle Shed)
+    private static void buildForgottenDockhouse(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int x = 0; x < 7; x++) for (int z = 0; z < 8; z++) {
+            level.setBlock(o.offset(x, 2, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            if ((x == 0 || x == 6) && (z == 0 || z == 7)) {
+                level.setBlock(o.offset(x, 0, z), Blocks.OAK_LOG.defaultBlockState(), 3);
+                level.setBlock(o.offset(x, 1, z), Blocks.OAK_LOG.defaultBlockState(), 3);
+            }
+        }
+        for (int x = 1; x <= 5; x++) for (int y = 3; y <= 6; y++) for (int z = 1; z <= 6; z++) {
+            boolean wall = x == 1 || x == 5 || z == 1 || z == 6 || y == 6;
+            level.setBlock(o.offset(x, y, z), wall ? (y == 6 ? Blocks.SPRUCE_PLANKS : Blocks.OAK_PLANKS).defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        }
+        level.setBlock(o.offset(3, 3, 1), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(o.offset(3, 4, 1), Blocks.AIR.defaultBlockState(), 3);
+        // Boots implied by two dark slabs by the door + one live lantern, one dead chain
+        level.setBlock(o.offset(2, 3, 0), Blocks.DARK_OAK_SLAB.defaultBlockState(), 3);
+        level.setBlock(o.offset(4, 3, 0), Blocks.DARK_OAK_SLAB.defaultBlockState(), 3);
+        level.setBlock(o.offset(1, 5, 0), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
+        level.setBlock(o.offset(5, 5, 0), Blocks.CHAIN.defaultBlockState(), 3);
+        ItemStack rod = new ItemStack(Items.FISHING_ROD);
+        rod.setDamageValue(rod.getMaxDamage() - 12);
+        ItemStack journal = loreBook("Fog on the Dock", "anonymous",
+                "Sat out here watching the water go flat.\n\nKept casting just in case somebody heard the splash.\n\nEventually nobody answered at all.");
+        WorldSignHelper.placeChest(level, o.offset(2, 3, 5), List.of(rod, new ItemStack(Items.BUCKET), journal));
+        level.setBlock(o.offset(3, 3, 5), Blocks.LECTERN.defaultBlockState(), 3);
+        WorldSignHelper.placeSign(level, o.offset(4, 3, 5), 8, "waited on", "the dock", "until the fog", "answered.");
+        registerZone("the_forgotten_dockhouse", o.offset(3, 3, 3), exit, 16);
+    }
+
+    // 20. memory_mailbox_row (Dead End Mailboxes — 4th chest bears player's own username!)
+    private static void buildMemoryMailboxRow(ServerLevel level, ServerPlayer player, BlockPos o, BlockPos exit) {
+        for (int z = 0; z < 14; z++) {
+            for (int x = 2; x <= 4; x++) level.setBlock(o.offset(x, 0, z), Blocks.GRAVEL.defaultBlockState(), 3);
+        }
+        String[] notes = {"be on soon", "busy all week", "maybe next weekend"};
+        for (int i = 0; i < 4; i++) {
+            int z = 2 + i * 3;
+            level.setBlock(o.offset(1, 1, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+            if (i < 3) {
+                ItemStack msg = new ItemStack(Items.PAPER);
+                msg.set(DataComponents.CUSTOM_NAME, Component.literal(notes[i]));
+                WorldSignHelper.placeChest(level, o.offset(1, 2, z), List.of(msg));
+                WorldSignHelper.placeSign(level, o.offset(0, 1, z), 12, "BOX 0" + (i + 1), notes[i], "", "");
+            } else {
+                String who = com.stillhere.core.StillHereConfig.isStreamerMode() ? "you" : player.getGameProfile().getName();
+                WorldSignHelper.placeChest(level, o.offset(1, 2, z), List.of(new ItemStack(Items.DEAD_BUSH)));
+                WorldSignHelper.placeSign(level, o.offset(0, 1, z), 12, who, "(empty)", "", "");
+            }
+        }
+        registerZone("memory_mailbox_row", o.offset(2, 1, 7), exit, 18);
+    }
+
+    // 21. old_server_spawn_platform (Original Spawn Square)
+    private static void buildOldServerSpawnPlatform(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) {
+            level.setBlock(o.offset(x, 0, z), ((x + z) % 3 == 0 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE).defaultBlockState(), 3);
+            if (x > 0 && x < 8 && z > 0 && z < 8 && (x * z) % 7 == 0) {
+                level.setBlock(o.offset(x, 1, z), Blocks.SHORT_GRASS.defaultBlockState(), 3);
+            }
+        }
+        for (int[] c : new int[][]{{0,0},{8,0},{0,8},{8,8}}) {
+            level.setBlock(o.offset(c[0], 1, c[1]), Blocks.COBBLESTONE_WALL.defaultBlockState(), 3);
+            level.setBlock(o.offset(c[0], 2, c[1]), Blocks.OAK_FENCE.defaultBlockState(), 3);
+        }
+        level.setBlock(o.offset(4, 1, 4), Blocks.MOSSY_STONE_BRICKS.defaultBlockState(), 3);
+        WorldSignHelper.placeSign(level, o.offset(4, 1, 2), 8, "NORTH:", "base", "", "");
+        WorldSignHelper.placeSign(level, o.offset(6, 1, 4), 12, "EAST:", "harbor", "", "");
+        WorldSignHelper.placeSign(level, o.offset(4, 1, 6), 0, "SOUTH:", "mine", "", "");
+        WorldSignHelper.placeSign(level, o.offset(2, 1, 4), 4, "WEST:", "hill", "", "");
+        registerZone("old_server_spawn_platform", o.offset(4, 1, 4), exit, 16);
+    }
+
+    // 22. the_unfinished_fence_farm (Three-Sided Pen)
+    private static void buildUnfinishedFenceFarm(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) {
+            boolean inside = x >= 2 && x <= 6 && z >= 2 && z <= 6;
+            level.setBlock(o.offset(x, 0, z), (inside ? Blocks.FARMLAND : Blocks.COARSE_DIRT).defaultBlockState(), 3);
+            if (inside && (x + z) % 2 == 0) level.setBlock(o.offset(x, 1, z), Blocks.WHEAT.defaultBlockState(), 3);
+        }
+        for (int z = 1; z <= 7; z++) {
+            level.setBlock(o.offset(1, 1, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+            level.setBlock(o.offset(7, 1, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+        }
+        for (int x = 1; x <= 7; x++) level.setBlock(o.offset(x, 1, 1), Blocks.OAK_FENCE.defaultBlockState(), 3);
+        level.setBlock(o.offset(4, 1, 8), Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.OPEN, true), 3);
+        WorldSignHelper.placeChest(level, o.offset(0, 1, 7), List.of(new ItemStack(Items.BUCKET), new ItemStack(Items.WHEAT_SEEDS, 5)));
+        WorldSignHelper.placeSign(level, o.offset(2, 1, 8), 0, "", "closing it", "in a sec", "");
+        Sheep stray = EntityType.SHEEP.create(level);
+        if (stray != null) {
+            stray.moveTo(o.getX() + 4.5, o.getY() + 1.0, o.getZ() + 10.5, 0.0F, 0.0F);
+            level.addFreshEntity(stray);
+        }
+        registerZone("the_unfinished_fence_farm", o.offset(4, 1, 4), exit, 16);
+    }
+
+    // 23. hollow_lighthouse (Dark Beacon)
+    private static void buildHollowLighthouse(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int y = 0; y < 14; y++) {
+            for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) {
+                boolean corner = (x == 0 || x == 6) && (z == 0 || z == 6);
+                if (corner) continue;
+                boolean edge = x == 0 || x == 6 || z == 0 || z == 6;
+                if (y < 11) {
+                    if (edge) level.setBlock(o.offset(x, y, z), (y % 3 == 0 ? Blocks.DIORITE : Blocks.COBBLESTONE).defaultBlockState(), 3);
+                    else level.setBlock(o.offset(x, y, z), (y == 0 ? Blocks.COBBLESTONE : Blocks.AIR).defaultBlockState(), 3);
+                } else if (y < 13) {
+                    level.setBlock(o.offset(x, y, z), edge ? ModBlocks.NULL_GLASS.get().defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+                } else {
+                    level.setBlock(o.offset(x, y, z), Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
+                }
+            }
+            if (y >= 1 && y <= 10) {
+                level.setBlock(o.offset(3, y, 3), Blocks.OAK_LOG.defaultBlockState(), 3);
+                int side = y % 4;
+                BlockPos step = side == 0 ? o.offset(2, y, 3) : side == 1 ? o.offset(3, y, 2) : side == 2 ? o.offset(4, y, 3) : o.offset(3, y, 4);
+                level.setBlock(step, Blocks.OAK_SLAB.defaultBlockState(), 3);
+                if (y % 2 == 1) {
+                    WorldSignHelper.placeSign(level, o.offset(1, y, 3), 4, "|||| ||||", "|||| ||||", "no boats", "");
+                }
+            }
+        }
+        level.setBlock(o.offset(3, 1, 0), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(o.offset(3, 2, 0), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(o.offset(3, 11, 3), Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false), 3);
+        WorldSignHelper.placeSign(level, o.offset(3, 11, 1), 0, "still", "watching", "the water.", "");
+        registerZone("hollow_lighthouse", o.offset(3, 2, 3), exit, 18);
+    }
+
+    // 24. childhood_bunker (Secret Dirt Hole)
+    private static void buildChildhoodBunker(ServerLevel level, BlockPos o, BlockPos exit) {
+        BlockPos base = o.below(4);
+        for (int x = 0; x < 6; x++) for (int y = 0; y < 5; y++) for (int z = 0; z < 7; z++) {
+            boolean shell = x == 0 || x == 5 || y == 0 || y == 4 || z == 0 || z == 6;
+            BlockState mat = !shell ? Blocks.AIR.defaultBlockState()
+                    : (y == 4 ? Blocks.MOSS_BLOCK.defaultBlockState()
+                    : ((x + y + z) % 3 == 0 ? Blocks.SPRUCE_PLANKS.defaultBlockState()
+                    : (y == 0 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState())));
+            level.setBlock(base.offset(x, y, z), mat, 3);
+        }
+        level.setBlock(base.offset(2, 4, 2), Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, false), 3);
+        for (int y = 1; y <= 3; y++) {
+            level.setBlock(base.offset(2, y, 1), Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH), 3);
+        }
+        level.setBlock(base.offset(1, 2, 3), Blocks.LEVER.defaultBlockState(), 3);
+        WorldSignHelper.placeSign(level, base.offset(1, 1, 3), 4, "secret door", "(does nothing)", "", "");
+        level.setBlock(base.offset(4, 1, 4), Blocks.RED_BED.defaultBlockState(), 3);
+        ItemStack diary = loreBook("Secret Base Log", "kid",
+                "Nobody will ever find this base!!\n\nEven if they walk right over the moss they'll never look down.\n\nBest hideout ever.");
+        WorldSignHelper.placeChest(level, base.offset(1, 1, 5), List.of(diary, new ItemStack(Items.TORCH, 2), new ItemStack(Items.APPLE, 1)));
+        WorldSignHelper.placeSign(level, base.offset(3, 1, 5), 8, "nobody will", "ever find", "this base.", "");
+        registerZone("childhood_bunker", base.offset(3, 2, 3), exit, 14);
+    }
+
     private static void placeDoor(ServerLevel level, BlockPos pos, Direction facing) {
         BlockState lower = Blocks.OAK_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, facing)
@@ -568,6 +780,11 @@ public final class LiminalStructureManager {
 
         for (ActiveLiminalZone z : ZONES) {
             if (!p.closerThan(z.origin, z.radius)) continue;
+
+            // Automatically record structure discoveries in the Field Journal!
+            if (data.discoverStructure(z.type)) {
+                StillHereNetworking.sendFakeSubtitle(player, "Field Journal updated", 0, 0, 0, 55);
+            }
 
             switch (z.type) {
                 case "house_loop" -> {

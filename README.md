@@ -1,4 +1,4 @@
-# stillhere (v1.1.0)
+# stillhere (v1.2.0)
 
 A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted emotional arc — beginning in oppressive, terrifying hostility before slowly collapsing into overwhelming guilt, nostalgia, and existential loneliness.
 
@@ -6,39 +6,32 @@ A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted 
 
 ---
 
-## What's New in v1.1.0
-- **Old-Minecraft Entity Skins Overhaul:** Redesigned `BLANK_PLAYER`, `NULL_CHUNK`, `REMEMBER`, `old_friend`, and `THE_HOST` in crisp Alpha/Beta 1.7.3 64×32 pixel layouts (minimal emissives; `OUTLINE` preserved untouched).
-- **17 Naturally Spawning Worldgen Structures:** All 9 original liminal structures + **8 brand-new structures** (`old_cobble_tower`, `abandoned_minecart_line`, `empty_classroom`, `floating_dirt_hut`, `empty_sandstone_hall`, `one_street_town`, `overgrown_greenhouse`, `flooded_cellar_well`) registered with real `.nbt` templates, `template_pool`, `structure`, `structure_set`, and biome tags.
-- **Full 20-Track Stereo Soundtrack + 25 Scary SFX:** Upgraded all 11 short v1.0.0 tracks to full 1.5–2.5+ minute stereo OGGs (preserving `tape_04_sunday.ogg`'s real reversed whisper & spectrogram untouched) + **8 brand-new original tracks** (`porch_dog`, `under_the_floor`, `flat_sky`, `cobble_rain`, `someone_watched`, `empty_street`, `last_heart`, `did_you_mean_to`) + **9 sharper horror SFX**.
-- **3 New Isolated Teleport Dimensions (Setpieces #2–#4):**
-  - **Event `#101` — `The Old House` (`stillhere:old_house`):** Twilight island cabin with a classic tamed dog sitting silently at the door (`HE NEVER MOVED.`). Peaceful vs. heartbreaking provocation paths.
-  - **Event `#102` — `Zero Light` (`stillhere:zero_light`):** Flooded pitch-black subterranean corridor hunted by `NULL_CHUNK` as ceiling lamps pop out one by one.
-  - **Event `#103` — `Before It Loaded` (`stillhere:before_loaded`):** Lonely `3×48` Alpha grass bridge floating over milky-blue void, vanishing block-by-block behind your heels toward a lone freestanding oak door.
-- **118 Total Horror Events (`#1`–`#118`):** Added **15 new terrifying events (`#104`–`#118`)** and tightened Phase 0–3 horror pacing.
-- **Conditional Lethality System ("Can Kill, Not Every Time"):** Eligible catches roll a fair 15–30%+ lethal chance (scaling with `<40%` HP, provocation, or ignored warnings), backed by **7 custom unsettling death messages**, a **20-minute Post-Death Mercy cooldown**, and **Keep Inventory / Grave Chest / Vanilla Drop** protection.
+## What's New in v1.2.0
+- **Full Audit & Upgrade of All 118 Existing Events + 9 New Realm Events (127 Total):**
+  - Eliminated every chat-only or flat event — all `#1`–`#118` now feature multi-sensory audio, particles, animations, block changes, lighting/shader cues, smart contextual triggers (indoors vs. outdoors, cave vs. sky, water proximity, Survival vs. Creative), safe solid-ground/headroom spawning, and active ambient entity caps.
+  - Added the diegetic **Field Journal** item (`stillhere:field_journal`) tracking discovered structures, visited memory realms, ARG notes, and the current emotional feel of the world.
+  - Added **Empathetic vs. Aggressive Player Agency Feedback** (placing flowers/lanterns at ruins, crouching/nodding back at `OUTLINE` or `old_friend`, feeding waiting wolves -> warm dust motes, soft chimes, lowered Guilt & temporary Corruption pause; attacking entities, breaking structures, or spamming ESC escalates Terror/Guilt/Corruption).
+  - Added **Clean Mid-Teleport Persistence** (safe origin restoration on relog/crash inside any `stillhere:*` dimension), smooth audio ducking, and smooth Veil shader transitions with guaranteed cleanup on death/respawn/disconnect/dimension change.
+- **Complete Corruption System Overhaul (Zero Cylinder Spam!):**
+  - Restricted Event `#88` Void Monoliths strictly to rare region-capped landmarks (`128`-block spacing) and removed all routine Corruption black/white pillar spam.
+  - Added **12 custom glitched/corrupted blocks** (`glitch_missing_block`, `static_stone`, `bleeding_cobble`, `unloaded_grass`, `phantom_plank`, `null_glass`, `inverted_log`, `flicker_lamp`, `corrupt_barrier_seam`, `memory_ash`, `wrong_door`, `void_liquid`) with animated/procedural textures, custom sounds, and gameplay quirks.
+  - Added **21 real multi-block Corrupted Structures** across Stages 0–4 — including dollhouse sliced houses, floating disconnected hallways, sky staircases, upside-down groves, `void_liquid` craters, tilted ruin clusters, floating sky doorway rings, and **`corrupted_player_echo`** (haunted partial copies of your own Anchor base!).
+  - Added environmental corruption mechanics: passive mob freezes/glitches, crop-to-dead-bush swaps behind your back, phantom furnace smelting, subtle chest slot re-sorting, Stage 3–4 gravity dips & step-echo stutters, and underground CRT whine.
+- **25 Naturally Spawning Lore Structures (8 Brand-New):**
+  - Added `broken_bridge_archive`, `the_forgotten_dockhouse`, `memory_mailbox_row` (4th mailbox bears the player's own username), `old_server_spawn_platform`, `the_unfinished_fence_farm`, `hollow_lighthouse`, `childhood_bunker`, and `corrupted_player_echo` — all registered in NeoForge 1.21.1 worldgen (`structure/*.nbt`, `worldgen/structure`, `structure_set`, `template_pool`).
+- **13 Isolated Teleport Dimensions (9 Brand-New: #119–#127):**
+  - **4 Terrifying Jumpscare Realms (`#119`–`#122`):** `narrow_hall` (*The Narrow Hall*), `endless_basement` (*The Endless Basement*), `attic` (*The Attic Between Walls*), and `static_clearing` (*The Static Clearing*) — all wired into Conditional Lethality.
+  - **5 Nostalgic "Remembering the Past" Realms (`#123`–`#127`):** `treehouse` (*The Half-Built Treehouse*), `last_campfire` (*The Last Campfire*), `unpacked_bedroom` (*The Unpacked Bedroom*), `quiet_pier` (*The Quiet Pier*), and `old_swing` (*The Old Swing*) — serene, timeless "back then" spaces rewarding calm respect with keepsakes, lowered Guilt, and Corruption pauses (or devastating backlash if destroyed).
+- **26-Track Full Stereo Soundtrack + 34 Custom SFX:**
+  - Added 6 full-length original stereo tracks (`narrow_buzz`, `black_water`, `rafters_creak`, `static_ring`, `summer_ladder`, `last_embers`) + 9 dedicated glitched-block, jumpscare, and empathy SFX (`static_crackle`, `phantom_snap`, `void_slosh`, `ballast_click`, `ceiling_splinter`, `water_erupt`, `lamp_pop`, `static_snap`, `warm_chime`).
 
 ---
 
-## Core Design
-- **Inverted Emotional Arc:**
-  - **Days 1–3 (Phases 0–1):** Aggressive, terrifying early escalation — Snaps, Broken-Script reality tears, ceiling ambushes, door slams, peripheral stalking, Event `#87` (`Whiteout`), `#101` (`The Old House`), and `#102` (`Zero Light`).
-  - **Mid-Game (Phase 2):** The mask cracks into clinging, memory replays, dynamic Pause/Quit button pleas, `#103` (`Before It Loaded`), and accelerating World Corruption.
-  - **Late-Game (Phases 3–4):** Jumpscares taper into devastating quiet, existential dread, and overwhelming guilt (`#95`–`#100`, `#118`, culminating in `#100 The Last Witness`).
-  - **Ending (Phase 5 — Closure):** Un-corrupted golden morning with a choice between **Leave the Lights On** (calm haunted survival) or **Archive & Stop** (peaceful meadow ending).
-- **6 Custom GeckoLib 4.8.4 Entities:** `OUTLINE`, `BLANK_PLAYER`, `REMEMBER`, `NULL_CHUNK`, `old_friend`, and `THE_HOST` (non-killable with swords).
-- **Veil 1.2.1 Post-Processing Shaders:** Scanline screen tearing, RGB chromatic split, strobe/monochrome flash, milky Beta whiteout fog, progressive Stage 0–4 desaturation & vignette.
-- **4-Layer ARG Puzzle:** Acrostic signs (`NO ONE IS COMING BACK`), 5-bit missing-torch binary coordinates, `tape_04_sunday` audio/spectrogram cipher, sandboxed `stillhere_archive/` notes, and Book & Quill closure to `the_host`.
-
----
-
-## Safety & Accessibility Guardrails (Non-Negotiable)
-- **Strict Filesystem Sandbox:** Optional ARG file drops are strictly confined to `<game_dir>/stillhere_archive/`. Nothing outside the game directory is ever touched.
-- **One-Trick Quit Bypass:** Theatrical "don't leave" / Fake Quit screens only intercept the **first** Quit attempt per trigger. Clicking Quit a second time, pressing `Alt+F4`, or closing the window **always** saves and exits cleanly.
-- **Archive Settings (In-Game Config):**
-  - **Pace Preset:** `Standard Fast Burn` (~2.5–3.5 hrs, default), `90-Minute Rush`, `Slow Burn` (~12 hrs), `Museum/Peaceful` (disables acute Snaps & lethality).
-  - **Allow Lethal Events:** Default `ON` (toggle `OFF` to cap all damage strictly non-lethal at half a heart).
-  - **Keep Inventory on Mod Death:** `KEEP_INVENTORY` (default), `GRAVE_CHEST` (safe chest at spawn/bed), or `VANILLA_DROP`.
-  - **Streamer / Privacy Mode**, **Photosensitivity / Flash Guard**, and **Archive File Output**.
+## Core Design & Safety Guardrails (Unchanged)
+- **Timeless "Back Then" Lore:** Unchanged `OUTLINE` model/skin and crisp classic old-Minecraft 64×32 skins on the other 5 GeckoLib entities (`BLANK_PLAYER`, `NULL_CHUNK`, `REMEMBER`, `old_friend`, `THE_HOST`).
+- **Strict Filesystem Sandbox:** Optional ARG file drops remain strictly confined to `<game_dir>/stillhere_archive/`.
+- **One-Trick Quit Bypass:** Theatrical "don't leave" / Fake Quit screens only ever intercept the **first** Quit attempt per trigger. Clicking Quit a second time, pressing `Alt+F4`, or closing the window **always** exits cleanly.
+- **Conditional Lethality + 20-Minute Post-Death Mercy:** Toggleable `allowLethalEvents` (default `ON`) and `deathInventoryMode` (`KEEP_INVENTORY`, `GRAVE_CHEST`, `VANILLA_DROP`) inside Archive Settings.
 
 ---
 
@@ -48,7 +41,7 @@ A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted 
 - **Required Dependencies:**
   - [GeckoLib 4.8.4](https://modrinth.com/mod/geckolib) (NeoForge 1.21.1)
   - [Veil 1.2.1](https://modrinth.com/mod/veil) (NeoForge 1.21.1)
-- **Recommended Companion Pack (for authentic nostalgia atmosphere):**
+- **Recommended Companion Pack:**
   - [Nostalgic Tweaks](https://modrinth.com/mod/nostalgic-tweaks), [Polytone](https://modrinth.com/mod/polytone), [EMF](https://modrinth.com/mod/entity-model-features) & [ETF](https://modrinth.com/mod/entitytexturefeatures)
   - Resource Packs: [Golden Days Base](https://modrinth.com/resourcepack/golden-days) + [Golden Days Alpha](https://modrinth.com/resourcepack/golden-days-alpha) + Vanilla Programmer Art
 
@@ -56,16 +49,16 @@ A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted 
 
 ## Developer & Testing Commands
 Requires operator permission level 2:
-- `/stillhere status` — Print all 5 meters, phase, corruption stage, lethality state, and Post-Death Mercy timer.
-- `/stillhere meter <terror|ache|guilt|cling|corruption> <0-100>` — Set any meter.
-- `/stillhere stage <0-4>` / `/stillhere phase <0-5>` — Jump directly to any corruption stage or story phase.
-- `/stillhere event <1-118>` or `/stillhere force <1-118>` — Trigger any of the 118 events immediately.
-- `/stillhere teleport <whiteout|old_house|zero_light|before_loaded|exit>` — Enter or exit any teleport setpiece dimension.
-- `/stillhere spawn <outline|blank_player|remember|null_chunk|old_friend|the_host>` — Spawn any entity.
-- `/stillhere structure <name>` — Build any of the 17 liminal/worldgen structures.
-- `/stillhere music <track>` — Play any of the 20 soundtrack tracks.
-- `/stillhere lethal <force|status|off|normal>` — Inspect Post-Death Mercy timer or override lethal rolls for testing.
-- `/stillhere archive [drop|clear]` / `/stillhere closure [open|lights_on|archive_stop]` / `/stillhere reset`.
+- `/stillhere status` — Print meters, phase, corruption stage, structures/realms discovered, lethality & Post-Death Mercy timer.
+- `/stillhere force <1-127>` or `/stillhere event <1-127>` — Trigger any of the 127 events immediately.
+- `/stillhere teleport <whiteout|old_house|zero_light|before_loaded|narrow_hall|endless_basement|attic|static_clearing|treehouse|last_campfire|unpacked_bedroom|quiet_pier|old_swing|exit>` — Enter/exit any of the 13 dimensions.
+- `/stillhere corruption stage <0-4>` / `/stillhere corruption spawn <feature>` — Test Corruption stages & all 21 corrupted structures (`sliced_house`, `player_echo`, `floating_hallway`, `sky_staircase`, `sky_door_ring`, `void_pool`, `ash_wasteland`, etc.).
+- `/stillhere block <glitch_block_id>` — Place & give any of the 12 glitched blocks.
+- `/stillhere structure <name>` — Build any of the 25 structures.
+- `/stillhere play <track|track_1..track_26>` / `/stillhere music <track>` — Play any of the 26 stereo soundtrack tracks.
+- `/stillhere journal [open|give|status|reset]` — Inspect, obtain, or reset Field Journal progress.
+- `/stillhere lethal <force|status|off|normal>` — Test Conditional Lethality & Post-Death Mercy.
+- `/stillhere spawn <entity>` / `/stillhere meter <name> <0-100>` / `/stillhere phase <0-5>` / `/stillhere archive [drop|clear]` / `/stillhere closure [open|lights_on|archive_stop]` / `/stillhere reset`.
 
 ---
 
@@ -74,7 +67,7 @@ Requires **Java 21** (pinned automatically via `gradle.properties` / toolchain):
 ```bash
 ./gradlew build
 ```
-Output JAR: `build/libs/stillhere-1.1.0.jar`
+Output JAR: `build/libs/stillhere-1.2.0.jar`
 
 ## License
 All Rights Reserved.

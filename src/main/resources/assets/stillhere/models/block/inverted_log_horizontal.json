@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column_horizontal",
+  "textures": {
+    "end": "stillhere:block/inverted_log_end",
+    "side": "stillhere:block/inverted_log_side"
+  }
+}

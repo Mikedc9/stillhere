@@ -19,6 +19,12 @@
   "music.empty_street": { "sounds": [{ "name": "stillhere:music/empty_street", "stream": true }] },
   "music.last_heart": { "sounds": [{ "name": "stillhere:music/last_heart", "stream": true }] },
   "music.did_you_mean_to": { "sounds": [{ "name": "stillhere:music/did_you_mean_to", "stream": true }] },
+  "music.narrow_buzz": { "sounds": [{ "name": "stillhere:music/narrow_buzz", "stream": true }] },
+  "music.black_water": { "sounds": [{ "name": "stillhere:music/black_water", "stream": true }] },
+  "music.rafters_creak": { "sounds": [{ "name": "stillhere:music/rafters_creak", "stream": true }] },
+  "music.static_ring": { "sounds": [{ "name": "stillhere:music/static_ring", "stream": true }] },
+  "music.summer_ladder": { "sounds": [{ "name": "stillhere:music/summer_ladder", "stream": true }] },
+  "music.last_embers": { "sounds": [{ "name": "stillhere:music/last_embers", "stream": true }] },
   "sfx.snap_boom": { "sounds": ["stillhere:sfx/snap_boom"] },
   "sfx.door_slam": { "sounds": ["stillhere:sfx/door_slam"] },
   "sfx.wood_knock": { "sounds": ["stillhere:sfx/wood_knock"] },
@@ -43,5 +49,14 @@
   "sfx.fuse_pop": { "sounds": ["stillhere:sfx/fuse_pop"] },
   "sfx.sub_drop": { "sounds": ["stillhere:sfx/sub_drop"] },
   "sfx.hurt_echo": { "sounds": ["stillhere:sfx/hurt_echo"] },
-  "sfx.glass_shatter_scare": { "sounds": ["stillhere:sfx/glass_shatter_scare"] }
+  "sfx.glass_shatter_scare": { "sounds": ["stillhere:sfx/glass_shatter_scare"] },
+  "sfx.static_crackle": { "sounds": ["stillhere:sfx/static_crackle"] },
+  "sfx.phantom_snap": { "sounds": ["stillhere:sfx/phantom_snap"] },
+  "sfx.void_slosh": { "sounds": ["stillhere:sfx/void_slosh"] },
+  "sfx.ballast_click": { "sounds": ["stillhere:sfx/ballast_click"] },
+  "sfx.ceiling_splinter": { "sounds": ["stillhere:sfx/ceiling_splinter"] },
+  "sfx.water_erupt": { "sounds": ["stillhere:sfx/water_erupt"] },
+  "sfx.lamp_pop": { "sounds": ["stillhere:sfx/lamp_pop"] },
+  "sfx.static_snap": { "sounds": ["stillhere:sfx/static_snap"] },
+  "sfx.warm_chime": { "sounds": ["stillhere:sfx/warm_chime"] }
 }

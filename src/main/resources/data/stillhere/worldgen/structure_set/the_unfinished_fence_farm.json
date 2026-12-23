@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:the_unfinished_fence_farm",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4200122,
+    "spacing": 34,
+    "separation": 14
+  }
+}

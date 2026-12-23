@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=true": {
+      "model": "stillhere:block/flicker_lamp_on"
+    },
+    "lit=false": {
+      "model": "stillhere:block/flicker_lamp_off"
+    }
+  }
+}

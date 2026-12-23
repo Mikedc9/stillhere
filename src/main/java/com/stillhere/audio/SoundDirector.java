@@ -8,18 +8,29 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 
 /**
- * Central helper for triggering the 12 soundtrack tracks and 16 custom horror SFX cleanly.
+ * Central helper for triggering the 26 soundtrack tracks, 34 custom horror SFX,
+ * dead-air suppression, and smooth audio ducking so scares punch through clearly.
  */
 public final class SoundDirector {
     public static void playTrack(ServerPlayer player, String trackId) {
         StillHereNetworking.sendClientUi(player, "PLAY_TRACK", trackId, 0);
     }
 
+    public static void duckMusic(ServerPlayer player, int ticks) {
+        StillHereNetworking.sendClientUi(player, "AUDIO_DUCK", "", ticks);
+    }
+
     public static void playSfx(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+        if (volume >= 0.85f) {
+            duckMusic(player, 45);
+        }
         player.level().playSound(null, player.blockPosition(), sound, SoundSource.HOSTILE, volume, pitch);
     }
 
     public static void playSfxAt(ServerPlayer player, BlockPos pos, SoundEvent sound, float volume, float pitch) {
+        if (volume >= 0.9f) {
+            duckMusic(player, 35);
+        }
         player.level().playSound(null, pos, sound, SoundSource.AMBIENT, volume, pitch);
     }
 
@@ -29,7 +40,8 @@ public final class SoundDirector {
     }
 
     public static void playSnapBoom(ServerPlayer player) {
-        playSfx(player, ModSounds.SFX_SNAP_BOOM.get(), 1.0f, 0.9f);
+        duckMusic(player, 70);
+        playSfx(player, ModSounds.SFX_SNAP_BOOM.get(), 1.05f, 0.9f);
     }
 
     private SoundDirector() {

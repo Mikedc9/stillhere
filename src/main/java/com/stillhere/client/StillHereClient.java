@@ -5,13 +5,13 @@ import com.stillhere.core.ModSounds;
 import com.stillhere.core.SliceHooks;
 import com.stillhere.core.StillHereConfig;
 import com.stillhere.core.StillHereNetworking;
-import com.stillhere.core.StillHereSavedData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.api.distmarker.Dist;
@@ -31,26 +31,25 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Client-side entrypoint for stillhere:
+ * Client-side entrypoint for stillhere v1.2.0:
  * - Archive Settings in-game config screen
  * - GeckoLib 4.8.4 entity renderers
- * - Veil 1.2.1 post-processing shader controller
- * - Direct viewport text, fake subtitles, Pause/Quit hooks with One-Trick Quit Bypass
- * - Fog/camera overrides, guilt tooltips, window title whispers, and Day 1 snapshot capture
+ * - Veil 1.2.1 smooth post-processing shader controller (zero stuck shaders!)
+ * - Field Journal diegetic screen, audio ducking, direct viewport text, fake subtitles
+ * - Pause/Quit hooks with strict One-Trick Quit Bypass
+ * - Tailored fog/camera overrides across all 13 custom dimensions
  */
 @Mod(value = StillHereMod.MOD_ID, dist = Dist.CLIENT)
 public class StillHereClient {
     private static boolean wasFocused = true;
     private static int titleCooldown = 0;
+    private static int audioDuckTicks = 0;
+    private static ResourceLocation lastDim = null;
 
     public StillHereClient(IEventBus modBus, ModContainer container) {
-        // In-game Archive Settings screen via Mods -> stillhere -> Config
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
-
-        // Register all 6 GeckoLib entity renderers
         modBus.addListener(StillHereEntityRenderers::register);
 
-        // Bind Slice 3 client packet handlers
         SliceHooks.clientSyncHandler = ClientHorrorState::applySync;
         SliceHooks.clientViewportHandler = ViewportMessageRenderer::push;
         SliceHooks.clientSubtitleHandler = FakeSubtitleInjector::push;
@@ -74,6 +73,7 @@ public class StillHereClient {
                     payload.stringArg().isBlank() ? "Internal Exception: stillhere.memory.EmptyRoom" : payload.stringArg()));
             case "FAKE_RESPAWN" -> mc.setScreen(new FakeRespawnScreen());
             case "CLOSURE_CHOICE" -> mc.setScreen(new ClosureChoiceScreen());
+            case "OPEN_JOURNAL" -> mc.setScreen(new FieldJournalScreen(payload.stringArg()));
             case "WINDOW_TITLE" -> {
                 if (!StillHereConfig.isStreamerMode() && mc.getWindow() != null) {
                     GLFW.glfwSetWindowTitle(mc.getWindow().getWindow(), payload.stringArg());
@@ -84,6 +84,17 @@ public class StillHereClient {
             case "DEAD_AIR" -> {
                 ClientHorrorState.deadAirTicks = Math.max(40, payload.intArg());
                 mc.getSoundManager().stop();
+            }
+            case "AUDIO_DUCK" -> {
+                audioDuckTicks = Math.max(audioDuckTicks, Math.max(20, payload.intArg()));
+                mc.getSoundManager().stop(null, SoundSource.MUSIC);
+            }
+            case "CLEAR_TRANSIENT" -> {
+                ClientHorrorState.movementLockTicks = 0;
+                ClientHorrorState.visualDurationTicks = 0;
+                ClientHorrorState.visualEffectId = 0;
+                ClientHorrorState.visualIntensity = 0.0f;
+                ClientHorrorState.skyFlipTicks = 0;
             }
             case "FAKE_ACHIEVEMENT" -> {
                 ClientHorrorState.fakeAchievementTitle = payload.stringArg().isBlank() ? "Memory Saved" : payload.stringArg();
@@ -97,7 +108,7 @@ public class StillHereClient {
     }
 
     private static void playTrackByName(Minecraft mc, String track) {
-        if (mc.player == null) return;
+        if (mc.player == null || mc.level == null) return;
         SoundEvent se = switch (track) {
             case "left_on_read" -> ModSounds.TRACK_01_LEFT_ON_READ.get();
             case "july_porch" -> ModSounds.TRACK_02_JULY_PORCH.get();
@@ -119,23 +130,44 @@ public class StillHereClient {
             case "empty_street" -> ModSounds.TRACK_18_EMPTY_STREET.get();
             case "last_heart" -> ModSounds.TRACK_19_LAST_HEART.get();
             case "did_you_mean_to" -> ModSounds.TRACK_20_DID_YOU_MEAN_TO.get();
+            case "narrow_buzz" -> ModSounds.TRACK_21_NARROW_BUZZ.get();
+            case "black_water" -> ModSounds.TRACK_22_BLACK_WATER.get();
+            case "rafters_creak" -> ModSounds.TRACK_23_RAFTERS_CREAK.get();
+            case "static_ring" -> ModSounds.TRACK_24_STATIC_RING.get();
+            case "summer_ladder" -> ModSounds.TRACK_25_SUMMER_LADDER.get();
+            case "last_embers" -> ModSounds.TRACK_26_LAST_EMBERS.get();
             default -> null;
         };
-        if (se != null && mc.level != null) {
-            mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), se, SoundSource.MUSIC, 0.7f, 1.0f, false);
+        if (se != null) {
+            mc.getSoundManager().stop(null, SoundSource.MUSIC);
+            float vol = audioDuckTicks > 0 ? 0.32f : 0.68f;
+            mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), se, SoundSource.MUSIC, vol, 1.0f, false);
         }
     }
 
     @SubscribeEvent
     public void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        if (audioDuckTicks > 0) audioDuckTicks--;
+
+        // Detect dimension changes cleanly so Veil shaders & transient camera locks never leak across worlds
+        if (mc.level != null) {
+            ResourceLocation curDim = mc.level.dimension().location();
+            if (lastDim != null && !lastDim.equals(curDim)) {
+                ClientHorrorState.movementLockTicks = 0;
+                ClientHorrorState.skyFlipTicks = 0;
+            }
+            lastDim = curDim;
+        } else {
+            lastDim = null;
+        }
+
         ClientHorrorState.tick();
         ViewportMessageRenderer.tick();
         FakeSubtitleInjector.tick();
         VeilShaderController.update();
 
         if (mc.player != null && mc.level != null) {
-            // Alt-tab / window focus check (Event #62)
             boolean focused = mc.isWindowActive();
             if (wasFocused && !focused && ClientHorrorState.phase < 5) {
                 StillHereNetworking.sendReportToServer("WINDOW_UNFOCUSED", "", 0);
@@ -169,7 +201,6 @@ public class StillHereClient {
 
         StillHereNetworking.sendReportToServer("PAUSE_OPENED", "", 20);
 
-        // Dynamically rewrite the Save & Quit / Disconnect button based on ClingBand
         String quitLabel = switch (ClientHorrorState.clingBand) {
             case POLITE -> null;
             case ANXIOUS -> "Leave Me Here?";
@@ -216,7 +247,6 @@ public class StillHereClient {
         if (!(event.getScreen() instanceof PauseScreen)) return;
         if (ClientHorrorState.phase >= 5 || ClientHorrorState.cling < 25.0f) return;
         Minecraft mc = Minecraft.getInstance();
-        // Event #63 Unfinished Countdown behind pause menu
         int sec = 10 - (int) ((System.currentTimeMillis() / 1000L) % 9);
         event.getGuiGraphics().drawCenteredString(
                 mc.font,
@@ -235,33 +265,25 @@ public class StillHereClient {
         String dimPath = mc.level.dimension().location().getPath();
         if (StillHereMod.MOD_ID.equals(dimNs)) {
             switch (dimPath) {
-                case "old_house" -> {
-                    // Thick warm-gray twilight dusk fog (~16-20 blocks visibility)
-                    event.setNearPlaneDistance(3.5F);
-                    event.setFarPlaneDistance(19.0F);
-                    event.setCanceled(true);
-                }
-                case "zero_light" -> {
-                    // Suffocating pitch-black subterranean maze fog
-                    event.setNearPlaneDistance(1.2F);
-                    event.setFarPlaneDistance(11.5F);
-                    event.setCanceled(true);
-                }
-                case "before_loaded" -> {
-                    // High-altitude milky-blue Alpha void fog
-                    event.setNearPlaneDistance(8.0F);
-                    event.setFarPlaneDistance(36.0F);
-                    event.setCanceled(true);
-                }
-                default -> {
-                    // Dense 14-18 block pure-white milky Beta fog (whiteout)
-                    event.setNearPlaneDistance(3.0F);
-                    event.setFarPlaneDistance(16.0F);
-                    event.setCanceled(true);
-                }
+                case "old_house" -> { event.setNearPlaneDistance(3.5F); event.setFarPlaneDistance(19.0F); }
+                case "zero_light" -> { event.setNearPlaneDistance(1.2F); event.setFarPlaneDistance(11.5F); }
+                case "before_loaded" -> { event.setNearPlaneDistance(8.0F); event.setFarPlaneDistance(36.0F); }
+                // 4 Terrifying Jumpscare Dimensions
+                case "narrow_hall" -> { event.setNearPlaneDistance(1.5F); event.setFarPlaneDistance(13.0F); }
+                case "endless_basement" -> { event.setNearPlaneDistance(1.0F); event.setFarPlaneDistance(9.5F); }
+                case "attic" -> { event.setNearPlaneDistance(1.5F); event.setFarPlaneDistance(12.0F); }
+                case "static_clearing" -> { event.setNearPlaneDistance(3.0F); event.setFarPlaneDistance(16.0F); }
+                // 5 Nostalgic "Remembering the Past" Dimensions
+                case "treehouse" -> { event.setNearPlaneDistance(7.0F); event.setFarPlaneDistance(28.0F); }
+                case "last_campfire" -> { event.setNearPlaneDistance(4.0F); event.setFarPlaneDistance(21.0F); }
+                case "unpacked_bedroom" -> { event.setNearPlaneDistance(5.0F); event.setFarPlaneDistance(22.0F); }
+                case "quiet_pier" -> { event.setNearPlaneDistance(6.0F); event.setFarPlaneDistance(32.0F); }
+                case "old_swing" -> { event.setNearPlaneDistance(8.0F); event.setFarPlaneDistance(34.0F); }
+                // Whiteout (#87)
+                default -> { event.setNearPlaneDistance(3.0F); event.setFarPlaneDistance(16.0F); }
             }
+            event.setCanceled(true);
         } else if (ClientHorrorState.visualDurationTicks > 0 && ClientHorrorState.visualEffectId == 4) {
-            // Event #39 Vanishing Horizon
             event.setNearPlaneDistance(6.0F);
             event.setFarPlaneDistance(28.0F);
             event.setCanceled(true);
@@ -281,39 +303,29 @@ public class StillHereClient {
         String dimPath = mc.level.dimension().location().getPath();
         if (StillHereMod.MOD_ID.equals(dimNs)) {
             switch (dimPath) {
-                case "old_house" -> {
-                    event.setRed(0.57F);
-                    event.setGreen(0.55F);
-                    event.setBlue(0.53F);
-                }
-                case "zero_light" -> {
-                    event.setRed(0.02F);
-                    event.setGreen(0.02F);
-                    event.setBlue(0.03F);
-                }
-                case "before_loaded" -> {
-                    event.setRed(0.76F);
-                    event.setGreen(0.86F);
-                    event.setBlue(0.98F);
-                }
-                default -> {
-                    event.setRed(0.96F);
-                    event.setGreen(0.97F);
-                    event.setBlue(0.96F);
-                }
+                case "old_house" -> { event.setRed(0.57F); event.setGreen(0.55F); event.setBlue(0.53F); }
+                case "zero_light" -> { event.setRed(0.02F); event.setGreen(0.02F); event.setBlue(0.03F); }
+                case "before_loaded" -> { event.setRed(0.76F); event.setGreen(0.86F); event.setBlue(0.98F); }
+                case "narrow_hall" -> { event.setRed(0.07F); event.setGreen(0.08F); event.setBlue(0.09F); }
+                case "endless_basement" -> { event.setRed(0.02F); event.setGreen(0.02F); event.setBlue(0.025F); }
+                case "attic" -> { event.setRed(0.09F); event.setGreen(0.08F); event.setBlue(0.07F); }
+                case "static_clearing" -> { event.setRed(0.24F); event.setGreen(0.18F); event.setBlue(0.19F); }
+                case "treehouse" -> { event.setRed(0.94F); event.setGreen(0.83F); event.setBlue(0.62F); }
+                case "last_campfire" -> { event.setRed(0.42F); event.setGreen(0.39F); event.setBlue(0.48F); }
+                case "unpacked_bedroom" -> { event.setRed(0.92F); event.setGreen(0.81F); event.setBlue(0.64F); }
+                case "quiet_pier" -> { event.setRed(0.86F); event.setGreen(0.68F); event.setBlue(0.72F); }
+                case "old_swing" -> { event.setRed(0.95F); event.setGreen(0.89F); event.setBlue(0.75F); }
+                default -> { event.setRed(0.96F); event.setGreen(0.97F); event.setBlue(0.96F); }
             }
         } else if (ClientHorrorState.visualDurationTicks > 0 && ClientHorrorState.visualEffectId == 4) {
-            // Warm cream #F3EFE4
             event.setRed(0.953F);
             event.setGreen(0.937F);
             event.setBlue(0.894F);
         } else if (ClientHorrorState.phase >= 5) {
-            // Bittersweet quiet morning
             event.setRed(0.94F);
             event.setGreen(0.89F);
             event.setBlue(0.80F);
         } else if (ClientHorrorState.corruptionStage >= 4) {
-            // Permanent bruising twilight / milky slate
             event.setRed(0.55F);
             event.setGreen(0.54F);
             event.setBlue(0.60F);
@@ -323,10 +335,8 @@ public class StillHereClient {
     @SubscribeEvent
     public void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (ClientHorrorState.skyFlipTicks > 0) {
-            // Event #52 Skybox Turn upside-down horizon flip
             event.setRoll(180.0F);
         } else if (ClientHorrorState.movementLockTicks > 0) {
-            // Subtle trembling camera during Whiteout chase / Sleep Paralysis
             double t = System.nanoTime() * 1e-8;
             event.setRoll((float) (Math.sin(t * 2.7) * 2.2));
             event.setPitch(event.getPitch() + (float) (Math.cos(t * 3.1) * 0.9));
@@ -347,10 +357,23 @@ public class StillHereClient {
     }
 
     @SubscribeEvent
+    public void onClientClone(ClientPlayerNetworkEvent.Clone event) {
+        // Zero stuck Veil shaders after death/respawn!
+        ClientHorrorState.movementLockTicks = 0;
+        ClientHorrorState.visualDurationTicks = 0;
+        ClientHorrorState.visualEffectId = 0;
+        ClientHorrorState.visualIntensity = 0.0f;
+        ClientHorrorState.skyFlipTicks = 0;
+        VeilShaderController.disableSafely();
+    }
+
+    @SubscribeEvent
     public void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientHorrorState.resetOnDisconnect();
         ViewportMessageRenderer.clear();
         FakeSubtitleInjector.clear();
         VeilShaderController.disableSafely();
+        lastDim = null;
+        audioDuckTicks = 0;
     }
 }

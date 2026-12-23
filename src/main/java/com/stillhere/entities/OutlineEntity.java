@@ -3,6 +3,9 @@ package com.stillhere.entities;
 import com.stillhere.core.ModSounds;
 import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.StillHereSavedData;
+import com.stillhere.core.TensionEngine;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
@@ -12,12 +15,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 
 /**
- * OUTLINE: Taller, narrow matte fog-grey faceless silhouette.
+ * OUTLINE: Taller, narrow matte fog-grey faceless silhouette (model & skin untouched!).
  * States: 0=idle, 1=head_tilt_15, 2=nod, 3=peripheral_lunge, 4=kneel_weep (Event #100 climax).
+ * v1.2.0: Crouching/nodding back peacefully at OUTLINE calms it instead of triggering a lunge!
  */
 public class OutlineEntity extends AbstractStillHereEntity {
     public static final int STATE_IDLE = 0;
@@ -28,6 +31,9 @@ public class OutlineEntity extends AbstractStillHereEntity {
 
     private int watchedTicks = 0;
     private int witnessComfortTicks = 0;
+    private boolean prevPlayerSneak = false;
+    private int crouchNods = 0;
+    private boolean calmed = false;
 
     public OutlineEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -64,10 +70,32 @@ public class OutlineEntity extends AbstractStillHereEntity {
             return;
         }
 
-        // Direct stare detection for early stalking / peripheral Snap lunge
+        // Empathetic crouch-nod recognition: crouching twice while facing OUTLINE calms it!
         Vec3 look = sp.getLookAngle().normalize();
         Vec3 toMe = this.getEyePosition().subtract(sp.getEyePosition()).normalize();
         double dot = look.dot(toMe);
+        if (!calmed && dot > 0.82 && this.distanceTo(sp) < 20.0) {
+            boolean sneaking = sp.isShiftKeyDown();
+            if (sneaking && !prevPlayerSneak) {
+                crouchNods++;
+                if (crouchNods >= 2) {
+                    calmed = true;
+                    setAnimState(STATE_NOD);
+                    StillHereSavedData data = StillHereSavedData.get(sp.server);
+                    TensionEngine.triggerEmpathyReward(sp, data, this.blockPosition(), "Crouched quietly and nodded back to OUTLINE.");
+                    StillHereNetworking.sendViewport(sp, "...it nodded back.", 0xE8EEF2, 3, 85, 0.0f);
+                    if (this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.6, this.getZ(), 10, 0.3, 0.5, 0.3, 0.01);
+                    }
+                    setLifetimeTicks(40);
+                    return;
+                }
+            }
+            prevPlayerSneak = sneaking;
+        }
+        if (calmed) return;
+
+        // Direct stare detection for early stalking / peripheral Snap lunge
         if (dot > 0.94 && this.distanceTo(sp) < 28.0) {
             watchedTicks++;
             if (watchedTicks == 10) {

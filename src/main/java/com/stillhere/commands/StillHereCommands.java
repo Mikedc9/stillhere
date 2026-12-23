@@ -6,12 +6,17 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.stillhere.audio.SoundDirector;
 import com.stillhere.core.LethalityEngine;
+import com.stillhere.core.ModBlocks;
+import com.stillhere.core.ModItems;
 import com.stillhere.core.SliceHooks;
 import com.stillhere.core.StillHereConfig;
 import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.StillHereSavedData;
+import com.stillhere.items.FieldJournalItem;
 import com.stillhere.memory.ArchiveSandbox;
+import com.stillhere.world.CorruptionEngine;
 import com.stillhere.world.DimensionEventController;
+import com.stillhere.world.SafePlacementHelper;
 import com.stillhere.world.WhiteoutController;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -19,12 +24,18 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.registries.DeferredBlock;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Comprehensive dev/testing command suite: /stillhere ...
- * Lets every meter, stage, phase, entity, structure, Whiteout, archive drop, closure, and event (#1-#100) be tested immediately.
+ * Comprehensive v1.2.0 dev/testing command suite: /stillhere ...
+ * Supports all 127 events, 13 teleport dimensions, 25 structures, 12 glitched blocks,
+ * 21 Corruption features + Stages 0-4, 26 OST tracks, Field Journal, and Lethality controls.
  */
 public final class StillHereCommands {
     private static final List<String> METER_NAMES = List.of("terror", "ache", "guilt", "cling", "corruption");
@@ -35,20 +46,31 @@ public final class StillHereCommands {
             "house_loop", "shallow_basin", "hallway_09", "descent_spiral", "basement_cutout",
             "quiet_grid", "drain_room", "half_crossing", "dock_00",
             "old_cobble_tower", "abandoned_minecart_line", "empty_classroom", "floating_dirt_hut",
-            "empty_sandstone_hall", "one_street_town", "overgrown_greenhouse", "flooded_cellar_well"
+            "empty_sandstone_hall", "one_street_town", "overgrown_greenhouse", "flooded_cellar_well",
+            "broken_bridge_archive", "the_forgotten_dockhouse", "memory_mailbox_row",
+            "old_server_spawn_platform", "the_unfinished_fence_farm", "hollow_lighthouse",
+            "childhood_bunker", "corrupted_player_echo"
     );
     private static final List<String> TELEPORT_NAMES = List.of(
-            "whiteout", "old_house", "zero_light", "before_loaded", "exit"
+            "whiteout", "old_house", "zero_light", "before_loaded",
+            "narrow_hall", "endless_basement", "attic", "static_clearing",
+            "treehouse", "last_campfire", "unpacked_bedroom", "quiet_pier", "old_swing",
+            "exit"
     );
     private static final List<String> TRACK_NAMES = List.of(
             "left_on_read", "july_porch", "cedarline_air", "tape_04_sunday",
             "shallow_echo", "hallway_hum", "nobody_else", "still_smelting",
             "memory_leak", "almost_home", "static_window", "turn_off_the_lights",
             "porch_dog", "under_the_floor", "flat_sky", "cobble_rain",
-            "someone_watched", "empty_street", "last_heart", "did_you_mean_to"
+            "someone_watched", "empty_street", "last_heart", "did_you_mean_to",
+            "narrow_buzz", "black_water", "rafters_creak", "static_ring",
+            "summer_ladder", "last_embers"
     );
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        List<String> trackSuggestions = new ArrayList<>(TRACK_NAMES);
+        for (int i = 1; i <= TRACK_NAMES.size(); i++) trackSuggestions.add("track_" + i);
+
         dispatcher.register(Commands.literal("stillhere")
                 .requires(src -> src.hasPermission(2))
 
@@ -62,15 +84,15 @@ public final class StillHereCommands {
                         default -> StillHereConfig.COMMON.allowLethalEvents.get() ? "ON" : "OFF (config)";
                     };
                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "[stillhere v1.1.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
+                            "[stillhere v1.2.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
                             "Meters -> Terror: %.1f | Ache: %.1f | Guilt: %.1f | Cling: %.1f | Corruption: %.1f%%%n" +
-                            "Events fired: %d/118 | Whiteouts: %d | Pauses: %d | Quits: %d | MercyTicks: %d%n" +
+                            "Events fired: %d/127 | Structures: %d/25 | Realms: %d/13 | Empathy: %d%n" +
                             "Lethality: %s | InvMode: %s | Post-Death Mercy remaining: %ds",
                             d.getPhase(), d.getCorruptionStage(), d.getClingBand().name(),
                             StillHereConfig.pace().name(), d.getClosureMode().name(),
                             d.getTerror(), d.getAche(), d.getGuilt(), d.getCling(), d.getCorruption(),
-                            d.getTriggeredEventCount(), d.getWhiteoutCount(), d.getPauseCount(),
-                            d.getQuitAttempts(), d.getMercyWindowTicks(),
+                            d.getTriggeredEventCount(), d.getDiscoveredStructures().size(),
+                            d.getVisitedRealms().size(), d.getEmpathyCount(),
                             lethalMode, StillHereConfig.COMMON.deathInventoryMode.get().name(), mercyRem
                     )), false);
                     return 1;
@@ -105,13 +127,47 @@ public final class StillHereCommands {
                 // /stillhere stage <0-4>
                 .then(Commands.literal("stage")
                         .then(Commands.argument("stage", IntegerArgumentType.integer(0, 4))
+                                .executes(ctx -> setCorruptionStage(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "stage")))))
+
+                // /stillhere corruption <stage <0..4> | spawn <feature>>
+                .then(Commands.literal("corruption")
+                        .then(Commands.literal("stage")
+                                .then(Commands.argument("stage", IntegerArgumentType.integer(0, 4))
+                                        .executes(ctx -> setCorruptionStage(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "stage")))))
+                        .then(Commands.literal("spawn")
+                                .then(Commands.argument("feature", StringArgumentType.word())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(CorruptionEngine.FEATURE_TYPES, b))
+                                        .executes(ctx -> {
+                                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                            String feat = StringArgumentType.getString(ctx, "feature").toLowerCase();
+                                            boolean ok = CorruptionEngine.spawnFeature(player, feat);
+                                            if (ok) {
+                                                ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Spawned corruption feature: " + feat), true);
+                                                return 1;
+                                            }
+                                            ctx.getSource().sendFailure(Component.literal("[stillhere] Unknown corruption feature: " + feat));
+                                            return 0;
+                                        }))))
+
+                // /stillhere block <glitch_block_id>
+                .then(Commands.literal("block")
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(ModBlocks.allGlitchBlocks().keySet(), b))
                                 .executes(ctx -> {
-                                    int st = IntegerArgumentType.getInteger(ctx, "stage");
-                                    StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
-                                    d.setCorruptionStage(st);
-                                    syncAll(ctx.getSource(), d);
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String id = StringArgumentType.getString(ctx, "id").toLowerCase();
+                                    Map<String, DeferredBlock<Block>> all = ModBlocks.allGlitchBlocks();
+                                    DeferredBlock<Block> holder = all.get(id);
+                                    if (holder == null) {
+                                        ctx.getSource().sendFailure(Component.literal("[stillhere] Unknown glitched block: " + id));
+                                        return 0;
+                                    }
+                                    ItemStack stack = new ItemStack(holder.get().asItem(), 16);
+                                    if (!player.getInventory().add(stack)) player.drop(stack, false);
+                                    BlockPos ahead = SafePlacementHelper.findSafeAhead(player, 3);
+                                    player.serverLevel().setBlock(ahead, holder.get().defaultBlockState(), 3);
                                     ctx.getSource().sendSuccess(() -> Component.literal(
-                                            "[stillhere] Corruption Stage set to " + st + " (" + d.getCorruption() + "%)"), true);
+                                            "[stillhere] Placed & gave 16x stillhere:" + id + " at " + ahead.toShortString()), true);
                                     return 1;
                                 })))
 
@@ -127,17 +183,15 @@ public final class StillHereCommands {
                                     return 1;
                                 })))
 
-                // /stillhere event <1-118>
+                // /stillhere event <1-127> & /stillhere force <1-127>
                 .then(Commands.literal("event")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 118))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 127))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
-
-                // /stillhere force <1-118> (alias for event)
                 .then(Commands.literal("force")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 118))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 127))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
 
-                // /stillhere teleport <whiteout|old_house|zero_light|before_loaded|exit>
+                // /stillhere teleport <all 13 realms | exit>
                 .then(Commands.literal("teleport")
                         .then(Commands.argument("dest", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(TELEPORT_NAMES, b))
@@ -149,6 +203,15 @@ public final class StillHereCommands {
                                         case "old_house" -> DimensionEventController.enterOldHouse(player);
                                         case "zero_light" -> DimensionEventController.enterZeroLight(player);
                                         case "before_loaded" -> DimensionEventController.enterBeforeLoaded(player);
+                                        case "narrow_hall" -> DimensionEventController.enterNarrowHall(player);
+                                        case "endless_basement" -> DimensionEventController.enterEndlessBasement(player);
+                                        case "attic" -> DimensionEventController.enterAttic(player);
+                                        case "static_clearing" -> DimensionEventController.enterStaticClearing(player);
+                                        case "treehouse" -> DimensionEventController.enterTreehouse(player);
+                                        case "last_campfire" -> DimensionEventController.enterLastCampfire(player);
+                                        case "unpacked_bedroom" -> DimensionEventController.enterUnpackedBedroom(player);
+                                        case "quiet_pier" -> DimensionEventController.enterQuietPier(player);
+                                        case "old_swing" -> DimensionEventController.enterOldSwing(player);
                                         case "exit" -> DimensionEventController.returnToOrigin(player, false);
                                         default -> false;
                                     };
@@ -160,21 +223,51 @@ public final class StillHereCommands {
                                     return 0;
                                 })))
 
-                // /stillhere music <track>
+                // /stillhere music <track> and /stillhere play <track|track_1..track_26>
                 .then(Commands.literal("music")
                         .then(Commands.argument("track", StringArgumentType.word())
-                                .suggests((c, b) -> SharedSuggestionProvider.suggest(TRACK_NAMES, b))
-                                .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    String track = StringArgumentType.getString(ctx, "track").toLowerCase();
-                                    if (!TRACK_NAMES.contains(track)) {
-                                        ctx.getSource().sendFailure(Component.literal("[stillhere] Unknown track: " + track));
-                                        return 0;
-                                    }
-                                    SoundDirector.playTrack(player, track);
-                                    ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Playing track: " + track), true);
-                                    return 1;
-                                })))
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(trackSuggestions, b))
+                                .executes(ctx -> playTrackCmd(ctx.getSource(), StringArgumentType.getString(ctx, "track")))))
+                .then(Commands.literal("play")
+                        .then(Commands.argument("track", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(trackSuggestions, b))
+                                .executes(ctx -> playTrackCmd(ctx.getSource(), StringArgumentType.getString(ctx, "track")))))
+
+                // /stillhere journal [open|give|status|reset]
+                .then(Commands.literal("journal")
+                        .executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            StillHereSavedData d = StillHereSavedData.get(p.server);
+                            StillHereNetworking.sendClientUi(p, "OPEN_JOURNAL", FieldJournalItem.buildDiegeticJournalText(d), 0);
+                            return 1;
+                        })
+                        .then(Commands.literal("open").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            StillHereSavedData d = StillHereSavedData.get(p.server);
+                            StillHereNetworking.sendClientUi(p, "OPEN_JOURNAL", FieldJournalItem.buildDiegeticJournalText(d), 0);
+                            return 1;
+                        }))
+                        .then(Commands.literal("give").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            ItemStack st = new ItemStack(ModItems.FIELD_JOURNAL.get());
+                            if (!p.getInventory().add(st)) p.drop(st, false);
+                            ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Gave Field Journal."), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("status").executes(ctx -> {
+                            StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
+                            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                                    "[stillhere] Journal -> Structures: %d/25 | Realms: %d/13 | Notes: %d | Empathy: %d",
+                                    d.getDiscoveredStructures().size(), d.getVisitedRealms().size(),
+                                    d.getJournalNotes().size(), d.getEmpathyCount())), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("reset").executes(ctx -> {
+                            StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
+                            d.resetJournal();
+                            ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Reset Field Journal discoveries and notes."), true);
+                            return 1;
+                        })))
 
                 // /stillhere lethal <force|status|off|normal>
                 .then(Commands.literal("lethal")
@@ -226,14 +319,14 @@ public final class StillHereCommands {
                                     }
                                 })))
 
-                // /stillhere structure <name>
+                // /stillhere structure <name> (all 25 structures!)
                 .then(Commands.literal("structure")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(STRUCTURE_NAMES, b))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     String id = StringArgumentType.getString(ctx, "name").toLowerCase();
-                                    BlockPos origin = player.blockPosition().relative(player.getDirection(), 6);
+                                    BlockPos origin = SafePlacementHelper.findSafeAhead(player, 8);
                                     boolean ok = SliceHooks.structureSpawner.spawn(player, id, origin);
                                     if (ok) {
                                         ctx.getSource().sendSuccess(() -> Component.literal(
@@ -253,16 +346,8 @@ public final class StillHereCommands {
                             ctx.getSource().sendSuccess(() -> Component.literal(ok ? "[stillhere] Entered Whiteout (#87)" : "[stillhere] Whiteout unavailable"), true);
                             return ok ? 1 : 0;
                         })
-                        .then(Commands.literal("enter").executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            boolean ok = SliceHooks.whiteoutHandler.apply(player, true);
-                            return ok ? 1 : 0;
-                        }))
-                        .then(Commands.literal("exit").executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            boolean ok = SliceHooks.whiteoutHandler.apply(player, false);
-                            return ok ? 1 : 0;
-                        })))
+                        .then(Commands.literal("enter").executes(ctx -> SliceHooks.whiteoutHandler.apply(ctx.getSource().getPlayerOrException(), true) ? 1 : 0))
+                        .then(Commands.literal("exit").executes(ctx -> SliceHooks.whiteoutHandler.apply(ctx.getSource().getPlayerOrException(), false) ? 1 : 0)))
 
                 // /stillhere archive [drop|clear]
                 .then(Commands.literal("archive")
@@ -287,19 +372,16 @@ public final class StillHereCommands {
                 // /stillhere closure [open|lights_on|archive_stop]
                 .then(Commands.literal("closure")
                         .then(Commands.literal("open").executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            StillHereNetworking.sendClientUi(player, "CLOSURE_CHOICE", "", 0);
+                            StillHereNetworking.sendClientUi(ctx.getSource().getPlayerOrException(), "CLOSURE_CHOICE", "", 0);
                             return 1;
                         }))
                         .then(Commands.literal("lights_on").executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            SliceHooks.closureExecutor.accept(player, StillHereSavedData.ClosureMode.LEAVE_LIGHTS_ON);
+                            SliceHooks.closureExecutor.accept(ctx.getSource().getPlayerOrException(), StillHereSavedData.ClosureMode.LEAVE_LIGHTS_ON);
                             ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Phase 5 Closure: Leave the Lights On"), true);
                             return 1;
                         }))
                         .then(Commands.literal("archive_stop").executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            SliceHooks.closureExecutor.accept(player, StillHereSavedData.ClosureMode.ARCHIVE_AND_STOP);
+                            SliceHooks.closureExecutor.accept(ctx.getSource().getPlayerOrException(), StillHereSavedData.ClosureMode.ARCHIVE_AND_STOP);
                             ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Phase 5 Closure: Archive & Stop"), true);
                             return 1;
                         })))
@@ -309,10 +391,39 @@ public final class StillHereCommands {
                     StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
                     d.resetAll();
                     syncAll(ctx.getSource(), d);
-                    ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Reset all meters, phase, and memory state."), true);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Reset all meters, phase, journal, and memory state."), true);
                     return 1;
                 }))
         );
+    }
+
+    private static int setCorruptionStage(CommandSourceStack src, int st) {
+        StillHereSavedData d = StillHereSavedData.get(src.getServer());
+        d.setCorruptionStage(st);
+        syncAll(src, d);
+        src.sendSuccess(() -> Component.literal(
+                "[stillhere] Corruption Stage set to " + st + " (" + d.getCorruption() + "%)"), true);
+        return 1;
+    }
+
+    private static int playTrackCmd(CommandSourceStack src, String raw) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = src.getPlayerOrException();
+        String key = raw.toLowerCase();
+        if (key.startsWith("track_")) {
+            try {
+                int idx = Integer.parseInt(key.substring(6)) - 1;
+                if (idx >= 0 && idx < TRACK_NAMES.size()) key = TRACK_NAMES.get(idx);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (!TRACK_NAMES.contains(key)) {
+            src.sendFailure(Component.literal("[stillhere] Unknown track: " + raw));
+            return 0;
+        }
+        String finalKey = key;
+        SoundDirector.playTrack(player, finalKey);
+        src.sendSuccess(() -> Component.literal("[stillhere] Playing track: " + finalKey), true);
+        return 1;
     }
 
     private static int runEvent(CommandSourceStack src, int id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

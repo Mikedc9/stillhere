@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:the_forgotten_dockhouse",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4200119,
+    "spacing": 32,
+    "separation": 12
+  }
+}

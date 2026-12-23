@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -12,13 +14,17 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * World-persisted 5-meter tension/decay state, phase tracker, event history, ARG state, and MemoryBuffer.
+ * World-persisted 5-meter tension/decay state, phase tracker, event history, ARG state,
+ * Field Journal discoveries, mid-teleport persistence, empathy/scars, monolith region caps, and MemoryBuffer.
  */
 public class StillHereSavedData extends SavedData {
     private static final String DATA_NAME = "stillhere_state";
@@ -62,33 +68,37 @@ public class StillHereSavedData extends SavedData {
     private int phase = 0;
     private ClosureMode closureMode = ClosureMode.NONE;
     private long activePlayTicks = 0;
-    private long mercyWindowTicks = 20 * 45; // Short 45s grace at very start of Day 1, then hit hard
+    private long mercyWindowTicks = 20 * 45;
     private long lastEventTick = 0;
     private int whiteoutCount = 0;
     private boolean dayOneSnapshotTaken = false;
     private boolean archiveDropped = false;
+    private boolean fieldJournalGiven = false;
     private boolean event53Fired = false;
     private boolean event54Fired = false;
     private boolean event87Fired = false;
     private boolean event100Fired = false;
 
-    // Player stats tracked for guilt & ARG
+    // Player stats tracked for guilt, empathy & ARG
     private int ignoredKnocks = 0;
     private int brokenStructures = 0;
     private int pauseCount = 0;
     private int quitAttempts = 0;
     private int argSignsRead = 0;
     private int argBooksRead = 0;
+    private int empathyCount = 0;
     private boolean houseLoopExtinguished = false;
     private boolean corruptionPausedByWitness = false;
+    private long corruptionPausedUntilTick = 0L;
 
-    // Event #87 Whiteout & v1.1.0 Teleport Setpieces (#101-#103) return anchor
+    // Clean Mid-Teleport Persistence (all 13 dimensions!)
     private boolean hasWhiteoutReturn = false;
+    private String activeTeleportKind = "";
     private String whiteoutReturnDim = "minecraft:overworld";
     private double whiteoutReturnX, whiteoutReturnY, whiteoutReturnZ;
     private float whiteoutReturnYaw, whiteoutReturnPitch;
 
-    // v1.1.0 Conditional Lethality & Post-Death Mercy state
+    // Conditional Lethality & Post-Death Mercy state
     private long postDeathMercyUntilTick = 0L;
     private int lethalOverrideMode = 0; // 0=normal, 1=force, -1=off
     private int entityAttackCount = 0;
@@ -99,6 +109,12 @@ public class StillHereSavedData extends SavedData {
     // Event tracking
     private final Set<Integer> triggeredEvents = new HashSet<>();
     private final Map<Integer, Long> eventCooldowns = new HashMap<>();
+
+    // v1.2.0 Field Journal discoveries & Event #88 monolith region cap
+    private final Set<String> discoveredStructures = new LinkedHashSet<>();
+    private final Set<String> visitedRealms = new LinkedHashSet<>();
+    private final List<String> journalNotes = new ArrayList<>();
+    private final List<BlockPos> monolithPositions = new ArrayList<>();
 
     // Memory Buffer
     private MemoryBuffer memoryBuffer = new MemoryBuffer();
@@ -143,6 +159,17 @@ public class StillHereSavedData extends SavedData {
         setDirty();
     }
 
+    public boolean isCorruptionPaused(long currentTick) {
+        return corruptionPausedByWitness || currentTick < corruptionPausedUntilTick || phase >= 5;
+    }
+
+    public void pauseCorruptionFor(long currentTick, long durationTicks) {
+        this.corruptionPausedUntilTick = Math.max(this.corruptionPausedUntilTick, currentTick + durationTicks);
+        setDirty();
+    }
+
+    public long getCorruptionPausedUntilTick() { return corruptionPausedUntilTick; }
+
     public double getTerror() { return terror; }
     public double getAche() { return ache; }
     public double getGuilt() { return guilt; }
@@ -166,7 +193,6 @@ public class StillHereSavedData extends SavedData {
         if (reason != null && !reason.isBlank()) {
             memoryBuffer.recordGuiltAction(reason);
         }
-        // Guilt accelerates World Corruption
         if (delta > 0 && !corruptionPausedByWitness && phase < 5) {
             setCorruption(this.corruption + delta * 0.22);
         }
@@ -216,6 +242,9 @@ public class StillHereSavedData extends SavedData {
     public boolean isArchiveDropped() { return archiveDropped; }
     public void setArchiveDropped(boolean dropped) { this.archiveDropped = dropped; setDirty(); }
 
+    public boolean isFieldJournalGiven() { return fieldJournalGiven; }
+    public void setFieldJournalGiven(boolean given) { this.fieldJournalGiven = given; setDirty(); }
+
     public boolean isEvent53Fired() { return event53Fired; }
     public void setEvent53Fired(boolean v) { this.event53Fired = v; setDirty(); }
 
@@ -246,6 +275,9 @@ public class StillHereSavedData extends SavedData {
     public int getArgBooksRead() { return argBooksRead; }
     public void incrementArgBooksRead() { this.argBooksRead++; setDirty(); }
 
+    public int getEmpathyCount() { return empathyCount; }
+    public void incrementEmpathyCount() { this.empathyCount++; setDirty(); }
+
     public boolean isHouseLoopExtinguished() { return houseLoopExtinguished; }
     public void setHouseLoopExtinguished(boolean v) { this.houseLoopExtinguished = v; setDirty(); }
 
@@ -263,6 +295,12 @@ public class StillHereSavedData extends SavedData {
         setDirty();
     }
 
+    public String getActiveTeleportKind() { return activeTeleportKind; }
+    public void setActiveTeleportKind(String kind) {
+        this.activeTeleportKind = kind != null ? kind : "";
+        setDirty();
+    }
+
     public boolean hasWhiteoutReturn() { return hasWhiteoutReturn; }
     public String getWhiteoutReturnDim() { return whiteoutReturnDim; }
     public double getWhiteoutReturnX() { return whiteoutReturnX; }
@@ -270,7 +308,11 @@ public class StillHereSavedData extends SavedData {
     public double getWhiteoutReturnZ() { return whiteoutReturnZ; }
     public float getWhiteoutReturnYaw() { return whiteoutReturnYaw; }
     public float getWhiteoutReturnPitch() { return whiteoutReturnPitch; }
-    public void clearWhiteoutReturn() { this.hasWhiteoutReturn = false; setDirty(); }
+    public void clearWhiteoutReturn() {
+        this.hasWhiteoutReturn = false;
+        this.activeTeleportKind = "";
+        setDirty();
+    }
 
     public long getPostDeathMercyUntilTick() { return postDeathMercyUntilTick; }
     public void setPostDeathMercyUntilTick(long tick) { this.postDeathMercyUntilTick = Math.max(0L, tick); setDirty(); }
@@ -298,6 +340,63 @@ public class StillHereSavedData extends SavedData {
     }
     public int getTriggeredEventCount() { return triggeredEvents.size(); }
 
+    // --- Field Journal Discovery & Monolith Region Cap ---
+    public boolean discoverStructure(String structureId) {
+        if (structureId == null || structureId.isBlank()) return false;
+        boolean added = discoveredStructures.add(structureId);
+        if (added) setDirty();
+        return added;
+    }
+
+    public Set<String> getDiscoveredStructures() {
+        return Set.copyOf(discoveredStructures);
+    }
+
+    public boolean visitRealm(String realmId) {
+        if (realmId == null || realmId.isBlank()) return false;
+        boolean added = visitedRealms.add(realmId);
+        if (added) setDirty();
+        return added;
+    }
+
+    public Set<String> getVisitedRealms() {
+        return Set.copyOf(visitedRealms);
+    }
+
+    public void addJournalNote(String note) {
+        if (note == null || note.isBlank()) return;
+        if (journalNotes.contains(note)) return;
+        journalNotes.add(note);
+        while (journalNotes.size() > 24) journalNotes.remove(0);
+        setDirty();
+    }
+
+    public List<String> getJournalNotes() {
+        return List.copyOf(journalNotes);
+    }
+
+    public void resetJournal() {
+        discoveredStructures.clear();
+        visitedRealms.clear();
+        journalNotes.clear();
+        setDirty();
+    }
+
+    /** Event #88 hard region cap: max 1 monolith per 128 blocks, max 8 stored globally. */
+    public boolean canPlaceMonolithAt(BlockPos pos) {
+        if (monolithPositions.size() >= 8) return false;
+        for (BlockPos existing : monolithPositions) {
+            if (existing.closerThan(pos, 128.0)) return false;
+        }
+        return true;
+    }
+
+    public void recordMonolithAt(BlockPos pos) {
+        if (pos == null) return;
+        monolithPositions.add(pos.immutable());
+        setDirty();
+    }
+
     public MemoryBuffer getMemoryBuffer() { return memoryBuffer; }
 
     public void resetAll() {
@@ -314,6 +413,7 @@ public class StillHereSavedData extends SavedData {
         this.whiteoutCount = 0;
         this.dayOneSnapshotTaken = false;
         this.archiveDropped = false;
+        this.fieldJournalGiven = false;
         this.event53Fired = false;
         this.event54Fired = false;
         this.event87Fired = false;
@@ -324,9 +424,12 @@ public class StillHereSavedData extends SavedData {
         this.quitAttempts = 0;
         this.argSignsRead = 0;
         this.argBooksRead = 0;
+        this.empathyCount = 0;
         this.houseLoopExtinguished = false;
         this.corruptionPausedByWitness = false;
+        this.corruptionPausedUntilTick = 0L;
         this.hasWhiteoutReturn = false;
+        this.activeTeleportKind = "";
         this.postDeathMercyUntilTick = 0L;
         this.lethalOverrideMode = 0;
         this.entityAttackCount = 0;
@@ -335,6 +438,10 @@ public class StillHereSavedData extends SavedData {
         this.event103Fired = false;
         this.triggeredEvents.clear();
         this.eventCooldowns.clear();
+        this.discoveredStructures.clear();
+        this.visitedRealms.clear();
+        this.journalNotes.clear();
+        this.monolithPositions.clear();
         this.memoryBuffer = new MemoryBuffer();
         setDirty();
     }
@@ -354,6 +461,7 @@ public class StillHereSavedData extends SavedData {
         tag.putInt("whiteoutCount", whiteoutCount);
         tag.putBoolean("dayOneSnapshotTaken", dayOneSnapshotTaken);
         tag.putBoolean("archiveDropped", archiveDropped);
+        tag.putBoolean("fieldJournalGiven", fieldJournalGiven);
         tag.putBoolean("event53Fired", event53Fired);
         tag.putBoolean("event54Fired", event54Fired);
         tag.putBoolean("event87Fired", event87Fired);
@@ -364,10 +472,13 @@ public class StillHereSavedData extends SavedData {
         tag.putInt("quitAttempts", quitAttempts);
         tag.putInt("argSignsRead", argSignsRead);
         tag.putInt("argBooksRead", argBooksRead);
+        tag.putInt("empathyCount", empathyCount);
         tag.putBoolean("houseLoopExtinguished", houseLoopExtinguished);
         tag.putBoolean("corruptionPausedByWitness", corruptionPausedByWitness);
+        tag.putLong("corruptionPausedUntilTick", corruptionPausedUntilTick);
 
         tag.putBoolean("hasWhiteoutReturn", hasWhiteoutReturn);
+        tag.putString("activeTeleportKind", activeTeleportKind);
         tag.putString("whiteoutReturnDim", whiteoutReturnDim);
         tag.putDouble("whiteoutReturnX", whiteoutReturnX);
         tag.putDouble("whiteoutReturnY", whiteoutReturnY);
@@ -387,6 +498,29 @@ public class StillHereSavedData extends SavedData {
             cds.putLong(String.valueOf(e.getKey()), e.getValue());
         }
         tag.put("eventCooldowns", cds);
+
+        ListTag structs = new ListTag();
+        for (String s : discoveredStructures) structs.add(StringTag.valueOf(s));
+        tag.put("discoveredStructures", structs);
+
+        ListTag realms = new ListTag();
+        for (String r : visitedRealms) realms.add(StringTag.valueOf(r));
+        tag.put("visitedRealms", realms);
+
+        ListTag notes = new ListTag();
+        for (String n : journalNotes) notes.add(StringTag.valueOf(n));
+        tag.put("journalNotes", notes);
+
+        ListTag monos = new ListTag();
+        for (BlockPos p : monolithPositions) {
+            CompoundTag pt = new CompoundTag();
+            pt.putInt("x", p.getX());
+            pt.putInt("y", p.getY());
+            pt.putInt("z", p.getZ());
+            monos.add(pt);
+        }
+        tag.put("monolithPositions", monos);
+
         tag.put("memoryBuffer", memoryBuffer.save());
         return tag;
     }
@@ -412,6 +546,7 @@ public class StillHereSavedData extends SavedData {
         data.whiteoutCount = tag.getInt("whiteoutCount");
         data.dayOneSnapshotTaken = tag.getBoolean("dayOneSnapshotTaken");
         data.archiveDropped = tag.getBoolean("archiveDropped");
+        data.fieldJournalGiven = tag.getBoolean("fieldJournalGiven");
         data.event53Fired = tag.getBoolean("event53Fired");
         data.event54Fired = tag.getBoolean("event54Fired");
         data.event87Fired = tag.getBoolean("event87Fired");
@@ -422,10 +557,13 @@ public class StillHereSavedData extends SavedData {
         data.quitAttempts = tag.getInt("quitAttempts");
         data.argSignsRead = tag.getInt("argSignsRead");
         data.argBooksRead = tag.getInt("argBooksRead");
+        data.empathyCount = tag.getInt("empathyCount");
         data.houseLoopExtinguished = tag.getBoolean("houseLoopExtinguished");
         data.corruptionPausedByWitness = tag.getBoolean("corruptionPausedByWitness");
+        data.corruptionPausedUntilTick = tag.getLong("corruptionPausedUntilTick");
 
         data.hasWhiteoutReturn = tag.getBoolean("hasWhiteoutReturn");
+        if (tag.contains("activeTeleportKind")) data.activeTeleportKind = tag.getString("activeTeleportKind");
         if (tag.contains("whiteoutReturnDim")) data.whiteoutReturnDim = tag.getString("whiteoutReturnDim");
         data.whiteoutReturnX = tag.getDouble("whiteoutReturnX");
         data.whiteoutReturnY = tag.getDouble("whiteoutReturnY");
@@ -451,6 +589,21 @@ public class StillHereSavedData extends SavedData {
             } catch (NumberFormatException ignored) {
             }
         }
+        ListTag structs = tag.getList("discoveredStructures", Tag.TAG_STRING);
+        for (int i = 0; i < structs.size(); i++) data.discoveredStructures.add(structs.getString(i));
+
+        ListTag realms = tag.getList("visitedRealms", Tag.TAG_STRING);
+        for (int i = 0; i < realms.size(); i++) data.visitedRealms.add(realms.getString(i));
+
+        ListTag notes = tag.getList("journalNotes", Tag.TAG_STRING);
+        for (int i = 0; i < notes.size(); i++) data.journalNotes.add(notes.getString(i));
+
+        ListTag monos = tag.getList("monolithPositions", Tag.TAG_COMPOUND);
+        for (int i = 0; i < monos.size(); i++) {
+            CompoundTag pt = monos.getCompound(i);
+            data.monolithPositions.add(new BlockPos(pt.getInt("x"), pt.getInt("y"), pt.getInt("z")));
+        }
+
         if (tag.contains("memoryBuffer", Tag.TAG_COMPOUND)) {
             data.memoryBuffer = MemoryBuffer.load(tag.getCompound("memoryBuffer"));
         }

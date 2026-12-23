@@ -45,6 +45,8 @@ public final class WhiteoutController {
             );
         }
         data.incrementWhiteoutCount();
+        data.setActiveTeleportKind("whiteout");
+        data.visitRealm("whiteout");
 
         // 2-frame white flash snap
         StillHereNetworking.syncStateWithTransient(player, data, 0, 2, 1.0f, 6, false, 0, 0, 0, false);
@@ -116,6 +118,11 @@ public final class WhiteoutController {
         }
 
         if (targetLevel == null) return false;
+
+        BlockPos safePos = SafePlacementHelper.findSafeGround(targetLevel, BlockPos.containing(rx, ry, rz), 8);
+        rx = safePos.getX() + 0.5;
+        ry = safePos.getY();
+        rz = safePos.getZ() + 0.5;
 
         DimensionTransition transition = new DimensionTransition(
                 targetLevel,

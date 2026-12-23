@@ -1,0 +1,26 @@
+{
+  "type": "stillhere:quiet_pier",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "stillhere:quiet_pier_dusk",
+      "lakes": false,
+      "features": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:sand",
+          "height": 62
+        },
+        {
+          "block": "minecraft:water",
+          "height": 2
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "stillhere:static_clearing",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "stillhere:static_clearing_storm",
+      "lakes": false,
+      "features": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:dirt",
+          "height": 63
+        },
+        {
+          "block": "minecraft:podzol",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:broken_bridge_archive",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4200118,
+    "spacing": 34,
+    "separation": 14
+  }
+}
