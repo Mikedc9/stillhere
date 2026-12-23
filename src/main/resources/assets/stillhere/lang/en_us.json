@@ -17,5 +17,14 @@
   "stillhere.configuration.photosensitivityFlashGuard": "Photosensitivity / Flash Guard",
   "stillhere.configuration.archiveFileOutput": "Archive File Output (stillhere_archive/)",
   "stillhere.configuration.enableBetaWhiteout": "Enable Beta Whiteout Chase (#87)",
-  "stillhere.configuration.enableQuitInterception": "Enable First-Click Quit Interception"
+  "stillhere.configuration.enableQuitInterception": "Enable First-Click Quit Interception",
+  "stillhere.configuration.allowLethalEvents": "Allow Lethal Events",
+  "stillhere.configuration.deathInventoryMode": "Keep Inventory on Mod Death",
+  "death.attack.stillhere.stayed_too_long": "%1$s stayed too long.",
+  "death.attack.stillhere.looked_straight": "%1$s looked straight at it.",
+  "death.attack.stillhere.forgot_way_back": "%1$s forgot the way back.",
+  "death.attack.stillhere.opened_the_door": "%1$s shouldn't have opened the door.",
+  "death.attack.stillhere.left_in_dark": "%1$s was left in the dark.",
+  "death.attack.stillhere.wore_face": "something wore %1$s's face.",
+  "death.attack.stillhere.broke_promise": "%1$s broke the promise."
 }

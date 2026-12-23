@@ -1,0 +1,13 @@
+{
+  "type": "stillhere:before_loaded",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "stillhere:before_loaded_sky",
+      "lakes": false,
+      "features": false,
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

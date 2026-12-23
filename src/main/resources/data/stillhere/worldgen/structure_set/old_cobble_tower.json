@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:old_cobble_tower",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100110,
+    "spacing": 22,
+    "separation": 8
+  }
+}

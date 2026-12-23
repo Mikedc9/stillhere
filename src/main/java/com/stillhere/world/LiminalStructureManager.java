@@ -1,5 +1,6 @@
 package com.stillhere.world;
 
+import com.stillhere.audio.SoundDirector;
 import com.stillhere.core.ModBlocks;
 import com.stillhere.core.ModItems;
 import com.stillhere.core.ModSounds;
@@ -7,16 +8,27 @@ import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.StillHereSavedData;
 import com.stillhere.entities.ModEntities;
 import com.stillhere.entities.NullChunkEntity;
+import com.stillhere.entities.OldFriendEntity;
+import com.stillhere.entities.OutlineEntity;
 import com.stillhere.entities.TheHostEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.vehicle.Minecart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.RedstoneWallTorchBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -48,6 +60,15 @@ public final class LiminalStructureManager {
             case "drain_room" -> { buildDrainRoom(level, origin, exit); yield true; }
             case "half_crossing" -> { buildHalfCrossing(level, origin, exit); yield true; }
             case "dock_00" -> { buildDock00(level, origin, exit); yield true; }
+            // v1.1.0 8 New Naturally-Spawning Structures
+            case "old_cobble_tower" -> { buildOldCobbleTower(level, origin, exit); yield true; }
+            case "abandoned_minecart_line" -> { buildAbandonedMinecartLine(level, origin, exit); yield true; }
+            case "empty_classroom" -> { buildEmptyClassroom(level, origin, exit); yield true; }
+            case "floating_dirt_hut" -> { buildFloatingDirtHut(level, origin, exit); yield true; }
+            case "empty_sandstone_hall" -> { buildEmptySandstoneHall(level, origin, exit); yield true; }
+            case "one_street_town" -> { buildOneStreetTown(level, origin, exit); yield true; }
+            case "overgrown_greenhouse" -> { buildOvergrownGreenhouse(level, origin, exit); yield true; }
+            case "flooded_cellar_well" -> { buildFloodedCellarWell(level, origin, exit); yield true; }
             default -> false;
         };
     }
@@ -271,6 +292,257 @@ public final class LiminalStructureManager {
         registerZone("dock_00", o, exit, 24);
     }
 
+    // =========================================================================
+    // v1.1.0 — 8 NEW NATURALLY-SPAWNING STRUCTURES (#10 - #17)
+    // =========================================================================
+
+    // 10. old_cobble_tower (The Beta Watchtower)
+    private static void buildOldCobbleTower(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            level.setBlock(o.offset(dx, 0, dz), Blocks.COBBLESTONE.defaultBlockState(), 3);
+        }
+        for (int y = 1; y <= 14; y++) {
+            int cz = (y >= 9) ? 1 : 0; // Crooked 1-wide Beta lean
+            BlockState mat = (y % 4 == 0) ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.COBBLESTONE.defaultBlockState();
+            level.setBlock(o.offset(0, y, cz), mat, 3);
+            level.setBlock(o.offset(0, y, cz - 1), Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH), 3);
+        }
+        for (int dx = -1; dx <= 1; dx++) for (int dz = 0; dz <= 2; dz++) {
+            level.setBlock(o.offset(dx, 15, dz), Blocks.COBBLESTONE.defaultBlockState(), 3);
+        }
+        level.setBlock(o.offset(0, 15, 1), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+        level.setBlock(o.offset(-1, 16, 0), Blocks.TORCH.defaultBlockState(), 3);
+        WorldSignHelper.placeChest(level, o.offset(1, 16, 2), List.of());
+        WorldSignHelper.placeSign(level, o.offset(0, 16, 0), 8, "", "checking if far", "", "");
+
+        // At dusk/night, spawn OUTLINE or NULL_CHUNK watching from the roof
+        long tod = level.getDayTime() % 24000L;
+        if (tod >= 11500L || level.getRandom().nextBoolean()) {
+            if (level.getRandom().nextBoolean()) {
+                OutlineEntity watcher = ModEntities.OUTLINE.get().create(level);
+                if (watcher != null) {
+                    watcher.moveTo(o.getX() + 0.5, o.getY() + 16.0, o.getZ() + 1.5, 180.0F, 0.0F);
+                    level.addFreshEntity(watcher);
+                }
+            } else {
+                NullChunkEntity watcher = ModEntities.NULL_CHUNK.get().create(level);
+                if (watcher != null) {
+                    watcher.moveTo(o.getX() + 0.5, o.getY() + 16.0, o.getZ() + 1.5, 180.0F, 0.0F);
+                    level.addFreshEntity(watcher);
+                }
+            }
+        }
+        registerZone("old_cobble_tower", o, exit, 22);
+    }
+
+    // 11. abandoned_minecart_line (Dead Track — 68-block straight tunnel with stranded cart & flicker-behind torches)
+    private static void buildAbandonedMinecartLine(ServerLevel level, BlockPos o, BlockPos exit) {
+        int len = 68;
+        fillBox(level, o, 4, 4, len, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        for (int z = 1; z < len; z++) {
+            for (int x = 1; x <= 3; x++) level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
+            if (z % 5 == 0) {
+                level.setBlock(o.offset(1, 1, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+                level.setBlock(o.offset(1, 2, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+                level.setBlock(o.offset(3, 1, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+                level.setBlock(o.offset(3, 2, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+                for (int x = 1; x <= 3; x++) level.setBlock(o.offset(x, 3, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            }
+            if (z % 3 != 0 && z % 7 != 0) {
+                level.setBlock(o.offset(2, 1, z), (z % 4 == 0 ? Blocks.POWERED_RAIL : Blocks.RAIL).defaultBlockState(), 3);
+            }
+            if (z % 9 == 2) {
+                level.setBlock(o.offset(1, 2, z), Blocks.REDSTONE_WALL_TORCH.defaultBlockState()
+                        .setValue(RedstoneWallTorchBlock.FACING, Direction.EAST)
+                        .setValue(RedstoneWallTorchBlock.LIT, false), 3);
+            }
+        }
+        level.setBlock(o.offset(2, 1, 0), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(o.offset(2, 2, 0), Blocks.AIR.defaultBlockState(), 3);
+        Minecart cart = new Minecart(level, o.getX() + 2.5, o.getY() + 1.1, o.getZ() + 28.5);
+        level.addFreshEntity(cart);
+        WorldSignHelper.placeSign(level, o.offset(3, 1, len - 3), 8, "END OF LINE", "do not walk", "backwards", "");
+        registerZone("abandoned_minecart_line", o, exit, 72);
+    }
+
+    // 12. empty_classroom (Quiet Room — 6 rows of oak stair desks, green chalkboard, zero daylight windows, "attendance: 1")
+    private static void buildEmptyClassroom(ServerLevel level, BlockPos o, BlockPos exit) {
+        fillBox(level, o, 12, 5, 16, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        for (int x = 1; x < 12; x++) for (int z = 1; z < 16; z++) {
+            level.setBlock(o.offset(x, 0, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+            level.setBlock(o.offset(x, 5, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+        }
+        for (int z = 3; z <= 13; z += 4) {
+            level.setBlock(o.offset(4, 5, z), Blocks.GLOWSTONE.defaultBlockState(), 3);
+            level.setBlock(o.offset(8, 5, z), Blocks.GLOWSTONE.defaultBlockState(), 3);
+        }
+        for (int x = 3; x <= 9; x++) {
+            level.setBlock(o.offset(x, 2, 15), Blocks.GREEN_TERRACOTTA.defaultBlockState(), 3);
+            level.setBlock(o.offset(x, 3, 15), Blocks.GREEN_TERRACOTTA.defaultBlockState(), 3);
+            level.setBlock(o.offset(x, 1, 15), Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP), 3);
+        }
+        WorldSignHelper.placeSign(level, o.offset(6, 2, 14), 8, "", "attendance: 1", "", "");
+        for (int row = 0; row < 6; row++) {
+            int z = 3 + row * 2;
+            for (int x : new int[]{3, 4, 8, 9}) {
+                level.setBlock(o.offset(x, 1, z), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
+            }
+        }
+        placeDoor(level, o.offset(6, 1, 0), Direction.SOUTH);
+        registerZone("empty_classroom", o, exit, 18);
+    }
+
+    // 13. floating_dirt_hut (First Night Box — 5x5 Alpha-green dirt hut +22 blocks high, broken dangling ladder, starter chest)
+    private static void buildFloatingDirtHut(ServerLevel level, BlockPos o, BlockPos exit) {
+        BlockPos base = o.above(16);
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+            level.setBlock(base.offset(x, -1, z), Blocks.DIRT.defaultBlockState(), 3);
+            level.setBlock(base.offset(x, 0, z), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
+        }
+        fillBox(level, base.offset(-2, 1, -2), 4, 3, 4, Blocks.DIRT.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+            level.setBlock(base.offset(x, 4, z), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
+        }
+        placeDoor(level, base.offset(0, 1, -2), Direction.SOUTH);
+        level.setBlock(base.offset(-1, 1, 1), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+        level.setBlock(base.offset(0, 3, 1), Blocks.TORCH.defaultBlockState(), 3);
+        ItemStack wornPick = new ItemStack(Items.WOODEN_PICKAXE);
+        wornPick.setDamageValue(Math.max(1, wornPick.getMaxDamage() - 10));
+        WorldSignHelper.placeChest(level, base.offset(1, 1, 1), List.of(
+                wornPick, new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.PORKCHOP, 1)));
+        // Broken dangling ladder ending mid-air
+        for (int y = -7; y <= 0; y++) {
+            level.setBlock(base.offset(0, y, -3), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            level.setBlock(base.offset(0, y, -4), Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH), 3);
+        }
+        registerZone("floating_dirt_hut", base, exit, 22);
+    }
+
+    // 14. empty_sandstone_hall (Forgotten Temple — repeating arches, sand-covered stairwell, blank Steve statue facing wall)
+    private static void buildEmptySandstoneHall(ServerLevel level, BlockPos o, BlockPos exit) {
+        fillBox(level, o, 12, 7, 24, Blocks.SANDSTONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        for (int x = 1; x < 12; x++) for (int z = 1; z < 24; z++) {
+            level.setBlock(o.offset(x, 0, z), Blocks.SMOOTH_SANDSTONE.defaultBlockState(), 3);
+        }
+        for (int x = 5; x <= 7; x++) for (int y = 1; y <= 4; y++) {
+            level.setBlock(o.offset(x, y, 0), Blocks.AIR.defaultBlockState(), 3);
+        }
+        for (int z = 4; z <= 19; z += 5) {
+            for (int y = 1; y <= 5; y++) {
+                level.setBlock(o.offset(2, y, z), Blocks.CUT_SANDSTONE.defaultBlockState(), 3);
+                level.setBlock(o.offset(10, y, z), Blocks.CUT_SANDSTONE.defaultBlockState(), 3);
+            }
+            for (int x = 2; x <= 10; x++) level.setBlock(o.offset(x, 6, z), Blocks.CHISELED_SANDSTONE.defaultBlockState(), 3);
+        }
+        for (int x = 1; x <= 3; x++) for (int z = 11; z <= 15; z++) level.setBlock(o.offset(x, 1, z), Blocks.SAND.defaultBlockState(), 3);
+        for (int x = 1; x <= 2; x++) for (int z = 12; z <= 14; z++) level.setBlock(o.offset(x, 2, z), Blocks.SAND.defaultBlockState(), 3);
+        // Pale blank Steve-shaped statue standing in back corner facing the wall
+        level.setBlock(o.offset(9, 1, 22), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 3);
+        level.setBlock(o.offset(9, 2, 22), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 3);
+        level.setBlock(o.offset(8, 2, 22), Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
+        level.setBlock(o.offset(10, 2, 22), Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
+        level.setBlock(o.offset(9, 3, 22), Blocks.WHITE_CONCRETE.defaultBlockState(), 3);
+        WorldSignHelper.placeSign(level, o.offset(9, 1, 20), 8, "", "don't tap", "its shoulder.", "");
+        registerZone("empty_sandstone_hall", o, exit, 26);
+    }
+
+    // 15. one_street_town (The Street That Stopped — straight cobble street flanked by 4 identical empty cabins)
+    private static void buildOneStreetTown(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int x = 0; x <= 18; x++) for (int z = 0; z <= 31; z++) {
+            BlockState ground = (x >= 7 && x <= 11) ? Blocks.COBBLESTONE.defaultBlockState() : ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState();
+            level.setBlock(o.offset(x, 0, z), ground, 3);
+            for (int y = 1; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+        }
+        int[][] cabins = {{0, 3, 1, 1}, {0, 18, 1, 0}, {13, 3, 0, 0}, {13, 18, 0, 1}};
+        for (int[] c : cabins) {
+            int cx = c[0], cz = c[1];
+            boolean eastDoor = c[2] == 1, hasDoor = c[3] == 1;
+            fillBox(level, o.offset(cx, 1, cz), 5, 4, 6, Blocks.OAK_PLANKS.defaultBlockState(), Blocks.AIR.defaultBlockState());
+            for (int x = cx; x <= cx + 5; x++) for (int z = cz; z <= cz + 6; z++) {
+                level.setBlock(o.offset(x, 1, z), Blocks.COBBLESTONE.defaultBlockState(), 3);
+                level.setBlock(o.offset(x, 5, z), Blocks.COBBLESTONE.defaultBlockState(), 3);
+            }
+            int dx = eastDoor ? cx + 5 : cx;
+            int porchX = eastDoor ? cx + 6 : cx - 1;
+            if (hasDoor) placeDoor(level, o.offset(dx, 2, cz + 3), eastDoor ? Direction.EAST : Direction.WEST);
+            else {
+                level.setBlock(o.offset(dx, 2, cz + 3), Blocks.AIR.defaultBlockState(), 3);
+                level.setBlock(o.offset(dx, 3, cz + 3), Blocks.AIR.defaultBlockState(), 3);
+            }
+            WorldSignHelper.placeSign(level, o.offset(porchX, 1, cz + 1), eastDoor ? 12 : 4, "", "", "", "");
+            level.setBlock(o.offset(porchX, 1, cz + 5), Blocks.OAK_FENCE.defaultBlockState(), 3);
+            level.setBlock(o.offset(porchX, 1, cz + 6), Blocks.OAK_FENCE.defaultBlockState(), 3);
+        }
+        registerZone("one_street_town", o.offset(9, 1, 16), exit, 24);
+    }
+
+    // 16. overgrown_greenhouse (Glass Box — glass/oak greenhouse, dry farmland, broken north pane, lone glowing poppy)
+    private static void buildOvergrownGreenhouse(ServerLevel level, BlockPos o, BlockPos exit) {
+        for (int x = 0; x <= 10; x++) for (int z = 0; z <= 12; z++) {
+            level.setBlock(o.offset(x, 0, z), Blocks.MOSSY_COBBLESTONE.defaultBlockState(), 3);
+        }
+        for (int x = 0; x <= 10; x++) for (int y = 1; y <= 5; y++) for (int z = 0; z <= 12; z++) {
+            boolean wall = x == 0 || x == 10 || z == 0 || z == 12 || y == 5;
+            if (!wall) { level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3); continue; }
+            boolean frame = ((x == 0 || x == 10) && (z == 0 || z == 12)) || y == 1;
+            level.setBlock(o.offset(x, y, z), (frame ? Blocks.OAK_LOG : Blocks.GLASS).defaultBlockState(), 3);
+        }
+        // Broken glass pane on north side
+        level.setBlock(o.offset(5, 2, 0), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(o.offset(5, 3, 0), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(o.offset(6, 2, 0), Blocks.AIR.defaultBlockState(), 3);
+        // Entrance south
+        level.setBlock(o.offset(5, 1, 12), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(o.offset(5, 2, 12), Blocks.AIR.defaultBlockState(), 3);
+        for (int z = 2; z <= 10; z++) for (int x : new int[]{2, 3, 7, 8}) {
+            level.setBlock(o.offset(x, 0, z), Blocks.FARMLAND.defaultBlockState(), 3);
+            if ((x + z) % 2 == 0) level.setBlock(o.offset(x, 1, z), Blocks.WHEAT.defaultBlockState(), 3);
+        }
+        level.setBlock(o.offset(5, 0, 6), Blocks.GLOWSTONE.defaultBlockState(), 3);
+        level.setBlock(o.offset(5, 1, 6), Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP), 3);
+        level.setBlock(o.offset(5, 2, 6), Blocks.POTTED_POPPY.defaultBlockState(), 3);
+        registerZone("overgrown_greenhouse", o.offset(5, 1, 6), exit, 14);
+    }
+
+    // 17. flooded_cellar_well (Simple village-style well alone in meadow dropping into water-logged stone tunnel)
+    private static void buildFloodedCellarWell(ServerLevel level, BlockPos o, BlockPos exit) {
+        BlockPos cellar = o.below(12);
+        fillBox(level, cellar, 4, 4, 18, Blocks.MOSSY_STONE_BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        for (int x = 1; x <= 3; x++) for (int z = 1; z <= 17; z++) {
+            level.setBlock(cellar.offset(x, 1, z), Blocks.WATER.defaultBlockState(), 3);
+        }
+        level.setBlock(cellar.offset(2, 0, 15), Blocks.LIGHT_BLUE_TERRACOTTA.defaultBlockState(), 3);
+        level.setBlock(cellar.offset(2, 0, 16), Blocks.ORANGE_TERRACOTTA.defaultBlockState(), 3);
+        WorldSignHelper.placeSign(level, cellar.offset(2, 2, 17), 8, "old_friend:", "still down", "here?", "");
+        // Vertical well shaft rising to surface
+        for (int y = 3; y <= 13; y++) {
+            for (int x = 0; x <= 4; x++) for (int z = 0; z <= 4; z++) {
+                boolean ring = x == 0 || x == 4 || z == 0 || z == 4;
+                level.setBlock(cellar.offset(x, y, z), ring ? Blocks.COBBLESTONE.defaultBlockState()
+                        : (y <= 4 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState()), 3);
+            }
+        }
+        for (int[] f : new int[][]{{0,0},{4,0},{0,4},{4,4}}) {
+            level.setBlock(cellar.offset(f[0], 14, f[1]), Blocks.OAK_FENCE.defaultBlockState(), 3);
+            level.setBlock(cellar.offset(f[0], 15, f[1]), Blocks.OAK_FENCE.defaultBlockState(), 3);
+        }
+        for (int x = 0; x <= 4; x++) for (int z = 0; z <= 4; z++) {
+            level.setBlock(cellar.offset(x, 16, z), Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
+        }
+        registerZone("flooded_cellar_well", cellar.offset(2, 2, 8), exit, 22);
+    }
+
+    private static void placeDoor(ServerLevel level, BlockPos pos, Direction facing) {
+        BlockState lower = Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, facing)
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+        BlockState upper = Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, facing)
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+        level.setBlock(pos, lower, 3);
+        level.setBlock(pos.above(), upper, 3);
+    }
+
     private static void registerZone(String type, BlockPos origin, BlockPos exit, int radius) {
         ZONES.add(new ActiveLiminalZone(type, origin.immutable(), exit.immutable(), radius));
         while (ZONES.size() > 16) ZONES.remove(0);
@@ -362,6 +634,34 @@ public final class LiminalStructureManager {
                         StillHereNetworking.syncStateWithTransient(player, data, 0, 1, 0.6f, 25, false, 0, 45, 0, false);
                         player.teleportTo(z.origin.getX() + 0.5, z.origin.getY() + 2.0, z.origin.getZ() + 6.5);
                         StillHereNetworking.sendViewport(player, "Wait. Don't turn away.", 0xFFE5CC, 0, 60, 1.0f);
+                    }
+                }
+                case "abandoned_minecart_line" -> {
+                    // Unlit torches briefly flicker on behind the player when walking backward
+                    if (level.getGameTime() % 25 == 0 && player.getLookAngle().z < -0.3) {
+                        BlockPos behind = p.offset(-1, 1, 3);
+                        BlockState st = level.getBlockState(behind);
+                        if (st.is(Blocks.REDSTONE_WALL_TORCH)) {
+                            level.setBlock(behind, st.setValue(RedstoneWallTorchBlock.LIT, true), 3);
+                            SoundDirector.playSfxAt(player, behind, ModSounds.SFX_LIGHT_SWITCH.get(), 0.7f, 0.85f);
+                            StillHereNetworking.sendFakeSubtitle(player, "Torch flickers behind you", 0, 0, -1, 45);
+                        }
+                    }
+                }
+                case "one_street_town", "empty_classroom" -> {
+                    if (level.getGameTime() % 600 == 0) {
+                        SoundDirector.playTrack(player, "empty_street");
+                    }
+                }
+                case "overgrown_greenhouse" -> {
+                    if (level.getGameTime() % 600 == 0) {
+                        SoundDirector.playTrack(player, "cobble_rain");
+                    }
+                }
+                case "flooded_cellar_well" -> {
+                    if (p.getY() <= z.origin.getY() + 3 && level.getGameTime() % 240 == 0) {
+                        StillHereNetworking.sendFakeSubtitle(player, "old_friend whispers down the tunnel", 0, 0, 1, 70);
+                        SoundDirector.playSfx(player, ModSounds.SFX_MUFFLED_CRYING.get(), 0.5f, 0.95f);
                     }
                 }
                 default -> {}

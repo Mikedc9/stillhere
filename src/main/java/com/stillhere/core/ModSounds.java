@@ -31,8 +31,17 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_10_ALMOST_HOME = reg("music.almost_home");
     public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_11_STATIC_WINDOW = reg("music.static_window");
     public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_12_TURN_OFF_THE_LIGHTS = reg("music.turn_off_the_lights");
+    // v1.1.0 Expanded Soundtrack (#13-#20)
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_13_PORCH_DOG = reg("music.porch_dog");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_14_UNDER_THE_FLOOR = reg("music.under_the_floor");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_15_FLAT_SKY = reg("music.flat_sky");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_16_COBBLE_RAIN = reg("music.cobble_rain");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_17_SOMEONE_WATCHED = reg("music.someone_watched");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_18_EMPTY_STREET = reg("music.empty_street");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_19_LAST_HEART = reg("music.last_heart");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRACK_20_DID_YOU_MEAN_TO = reg("music.did_you_mean_to");
 
-    // 16 Custom SFX
+    // 25 Custom SFX (16 v1.0.0 + 9 v1.1.0 sharper horror layers)
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_SNAP_BOOM = reg("sfx.snap_boom");
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_DOOR_SLAM = reg("sfx.door_slam");
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_WOOD_KNOCK = reg("sfx.wood_knock");
@@ -49,6 +58,15 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_VOID_HUM = reg("sfx.void_hum");
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_WEEPING_RAIN = reg("sfx.weeping_rain");
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_EAR_CRUNCH = reg("sfx.ear_crunch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_HEAVY_DOOR_SLAM = reg("sfx.heavy_door_slam");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_NECK_SNAP = reg("sfx.neck_snap");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_DOG_WHIMPER = reg("sfx.dog_whimper");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_MUFFLED_CRYING = reg("sfx.muffled_crying");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_SPRINT_STEPS = reg("sfx.sprint_steps");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_FUSE_POP = reg("sfx.fuse_pop");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_SUB_DROP = reg("sfx.sub_drop");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_HURT_ECHO = reg("sfx.hurt_echo");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_GLASS_SHATTER_SCARE = reg("sfx.glass_shatter_scare");
 
     public static final ResourceKey<JukeboxSong> TAPE_04_SUNDAY_SONG = ResourceKey.create(
             Registries.JUKEBOX_SONG,

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:house_loop",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100101,
+    "spacing": 28,
+    "separation": 10
+  }
+}

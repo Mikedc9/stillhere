@@ -119,12 +119,7 @@ public final class StillHereEntityRenderers {
         @Override
         public RenderType getRenderType(OldFriendEntity animatable, ResourceLocation texture,
                                         @Nullable MultiBufferSource bufferSource, float partialTick) {
-            return RenderType.entityTranslucent(texture);
-        }
-
-        @Override
-        public Color getRenderColor(OldFriendEntity animatable, float partialTick, int packedLight) {
-            return Color.ofRGBA(0.88f, 0.93f, 0.96f, 0.82f);
+            return RenderType.entityCutoutNoCull(texture);
         }
 
         @Override
@@ -141,27 +136,13 @@ public final class StillHereEntityRenderers {
         @Override
         public RenderType getRenderType(TheHostEntity animatable, ResourceLocation texture,
                                         @Nullable MultiBufferSource bufferSource, float partialTick) {
-            return RenderType.entityTranslucentEmissive(texture);
+            return RenderType.entityCutoutNoCull(texture);
         }
 
         @Override
         public Color getRenderColor(TheHostEntity animatable, float partialTick, int packedLight) {
-            // Gentle breathing sunset sky glow
-            float t = (animatable.tickCount + partialTick) * 0.03f;
-            float r = 0.96f + 0.04f * (float) Math.sin(t);
-            float g = 0.86f + 0.06f * (float) Math.cos(t * 0.7f);
-            float b = 0.90f + 0.06f * (float) Math.sin(t * 0.5f + 1.0f);
-            return Color.ofRGBA(r, g, b, 0.94f);
-        }
-
-        @Override
-        public int getPackedOverlay(TheHostEntity animatable, float u, float partialTick) {
-            return super.getPackedOverlay(animatable, u, partialTick);
-        }
-
-        @Override
-        protected int getBlockLightLevel(TheHostEntity entity, net.minecraft.core.BlockPos pos) {
-            return 15;
+            // Stark austere classic black silhouette with crisp square cutout (minimal emissive)
+            return Color.WHITE;
         }
     }
 

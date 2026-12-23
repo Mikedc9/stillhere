@@ -1,33 +1,41 @@
 package com.stillhere.events;
 
 import com.stillhere.audio.SoundDirector;
+import com.stillhere.core.LethalityEngine;
 import com.stillhere.core.ModBlocks;
 import com.stillhere.core.ModItems;
 import com.stillhere.core.ModSounds;
 import com.stillhere.core.StillHereConfig;
 import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.StillHereSavedData;
+import com.stillhere.entities.BlankPlayerEntity;
 import com.stillhere.entities.ModEntities;
 import com.stillhere.entities.NullChunkEntity;
 import com.stillhere.entities.OldFriendEntity;
 import com.stillhere.entities.OutlineEntity;
 import com.stillhere.entities.RememberEntity;
 import com.stillhere.memory.ArchiveSandbox;
+import com.stillhere.world.DimensionEventController;
 import com.stillhere.world.LiminalStructureManager;
 import com.stillhere.world.WhiteoutController;
 import com.stillhere.world.WorldSignHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
@@ -896,6 +904,199 @@ public final class EventRegistry {
             StillHereNetworking.sendFakeSubtitle(p, "Quiet weeping in the rain (stand beside it)", 0, 0, 1, 160);
             d.setTerror(5.0);
             d.addAche(15.0);
+        });
+
+        // =========================================================================
+        // v1.1.0 TELEPORT SETPIECES (#101 - #103)
+        // =========================================================================
+        reg(101, "The Old House", EventPool.SIGNATURE_HOOK, 1, 4, false, 12000, (p, d) -> {
+            DimensionEventController.enterOldHouse(p);
+        });
+        reg(102, "Zero Light", EventPool.SIGNATURE_HOOK, 1, 4, true, 12000, (p, d) -> {
+            DimensionEventController.enterZeroLight(p);
+        });
+        reg(103, "Before It Loaded", EventPool.SIGNATURE_HOOK, 2, 4, true, 12000, (p, d) -> {
+            DimensionEventController.enterBeforeLoaded(p);
+        });
+
+        // =========================================================================
+        // v1.1.0 15 NEW TERRIFYING EVENTS (#104 - #118 -> 118 TOTAL)
+        // =========================================================================
+        reg(104, "The Door That Runs At You", EventPool.G_ACUTE_SNAP, 0, 3, true, 3200, (p, d) -> {
+            BlockPos doorPos = aheadPos(p, 22);
+            ActiveHorrorScenarios.placeStandingDoor(p.serverLevel(), doorPos, p.getDirection().getOpposite());
+            SoundDirector.playSfxAt(p, doorPos, ModSounds.SFX_WOOD_KNOCK.get(), 1.0f, 0.8f);
+            StillHereNetworking.sendViewport(p, "WHY IS THERE A DOOR OUT HERE?", 0xEAEAEA, 0, 50, 2.0f);
+            ActiveHorrorScenarios.start(p, 104, doorPos, null);
+            d.addTerror(14.0);
+        });
+        reg(105, "False Safe Light", EventPool.J_DARK_PSYCH_SNAP, 0, 3, false, 2800, (p, d) -> {
+            ServerLevel sl = p.serverLevel();
+            BlockPos bp = p.blockPosition();
+            int swapped = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(bp.offset(-8, -3, -8), bp.offset(8, 3, 8))) {
+                if (sl.getBlockState(pos).is(Blocks.TORCH) && swapped < 6) {
+                    sl.setBlock(pos, Blocks.SOUL_TORCH.defaultBlockState(), 3);
+                    swapped++;
+                }
+            }
+            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_BREATH.get(), 1.05f, 0.72f);
+            SoundDirector.playSfx(p, ModSounds.SFX_FUSE_POP.get(), 0.8f, 0.9f);
+            StillHereNetworking.sendFakeSubtitle(p, "Slow wet breathing (inside your chest)", 0, 0, 1, 95);
+            StillHereNetworking.sendViewport(p, "the torches aren't keeping it out anymore.", 0x99BBDD, 3, 85, 1.5f);
+            d.addTerror(12.0);
+        });
+        reg(106, "The Cave Inhale", EventPool.G_ACUTE_SNAP, 0, 3, true, 3200, (p, d) -> {
+            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_BREATH.get(), 1.25f, 0.55f);
+            StillHereNetworking.sendViewport(p, "SOMETHING JUST INHALED THE LIGHT.", 0xE6E6FF, 0, 55, 3.5f);
+            SoundDirector.playTrack(p, "someone_watched");
+            ActiveHorrorScenarios.start(p, 106, aheadPos(p, 11), null);
+            d.addTerror(16.0);
+        });
+        reg(107, "Fake Friendly Dog", EventPool.J_DARK_PSYCH_SNAP, 0, 3, true, 3800, (p, d) -> {
+            ServerLevel sl = p.serverLevel();
+            Wolf wolf = EntityType.WOLF.create(sl);
+            if (wolf != null) {
+                BlockPos spawn = aheadPos(p, 7);
+                wolf.moveTo(spawn.getX() + 0.5, p.getY(), spawn.getZ() + 0.5, p.getYRot() + 180f, 0);
+                sl.addFreshEntity(wolf);
+                SoundDirector.playSfx(p, ModSounds.SFX_DOG_WHIMPER.get(), 0.85f, 1.05f);
+                StillHereNetworking.sendFakeSubtitle(p, "Wolf approaches gently...", 0, 0, 1, 45);
+                ActiveHorrorScenarios.start(p, 107, spawn, wolf.getUUID());
+            }
+            d.addTerror(15.0);
+        });
+        reg(108, "The Wrong Bed", EventPool.J_DARK_PSYCH_SNAP, 1, 3, true, 4200, (p, d) -> {
+            ServerLevel sl = p.serverLevel();
+            BlockPos b = aheadPos(p, 3);
+            OutlineEntity watcher = ModEntities.OUTLINE.get().create(sl);
+            if (watcher != null) {
+                watcher.moveTo(b.getX() + 0.5, p.getY(), b.getZ() + 0.5, p.getYRot() + 180f, 0);
+                watcher.setLifetimeTicks(48);
+                sl.addFreshEntity(watcher);
+            }
+            p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 65, 0, false, false));
+            SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.1f, 0.8f);
+            StillHereNetworking.syncStateWithTransient(p, d, 32, 2, 0.95f, 35, false, 0, 0, 0, false);
+            StillHereNetworking.sendViewport(p, "THIS ISN'T YOUR BEDROOM.", 0xFFBBBB, 0, 75, 4.5f);
+            d.addTerror(18.0);
+        });
+        reg(109, "The Ladder Grab", EventPool.G_ACUTE_SNAP, 0, 3, true, 3400, (p, d) -> {
+            SoundDirector.playSfx(p, ModSounds.SFX_WOOD_KNOCK.get(), 1.2f, 0.7f);
+            StillHereNetworking.sendFakeSubtitle(p, "Metallic banging directly beneath your boots", 0, -1, 0, 65);
+            ActiveHorrorScenarios.start(p, 109, p.blockPosition(), null);
+            d.addTerror(15.0);
+        });
+        reg(110, "Mirror Window Ambush", EventPool.G_ACUTE_SNAP, 0, 3, true, 3400, (p, d) -> {
+            ServerLevel sl = p.serverLevel();
+            BlockPos behind = behindPos(p, 2);
+            BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(sl);
+            if (bp != null) {
+                bp.moveTo(behind.getX() + 0.5, p.getY(), behind.getZ() + 0.5, p.getYRot(), 0);
+                bp.setAnimState(BlankPlayerEntity.STATE_HEAD_SNAP);
+                bp.setLifetimeTicks(42);
+                sl.addFreshEntity(bp);
+            }
+            SoundDirector.playSfx(p, ModSounds.SFX_GLASS_SHATTER_SCARE.get(), 1.25f, 0.95f);
+            StillHereNetworking.syncStateWithTransient(p, d, 14, 1, 1.0f, 32, false, 0, 0, 0, false);
+            StillHereNetworking.sendViewport(p, "IT WAS STANDING BEHIND YOUR CHAIR IN THE GLASS.", 0xFFE8E8, 0, 65, 5.0f);
+            d.addTerror(16.0);
+        });
+        reg(111, "Sprint-Breath Hunt", EventPool.G_ACUTE_SNAP, 0, 3, true, 3600, (p, d) -> {
+            SoundDirector.playTrack(p, "someone_watched");
+            SoundDirector.playSfx(p, ModSounds.SFX_SPRINT_STEPS.get(), 1.15f, 0.95f);
+            StillHereNetworking.sendViewport(p, "DON'T LOOK BACK.", 0xFFFFFF, 0, 60, 4.5f);
+            ActiveHorrorScenarios.start(p, 111, p.blockPosition(), null);
+            d.addTerror(18.0);
+        });
+        reg(112, "The Dead Mob Pile-Up", EventPool.K_BROKEN_SCRIPT, 0, 3, false, 3600, (p, d) -> {
+            ServerLevel sl = p.serverLevel();
+            BlockPos front = aheadPos(p, 5);
+            for (int i = -2; i <= 2; i++) {
+                Sheep sheep = EntityType.SHEEP.create(sl);
+                if (sheep != null) {
+                    sheep.moveTo(front.getX() + i * 1.3 + 0.5, p.getY(), front.getZ() + 0.5, p.getYRot() + 180f, 0);
+                    sheep.setColor(i == 0 ? DyeColor.BLACK : DyeColor.WHITE);
+                    sheep.getLookControl().setLookAt(p, 90f, 90f);
+                    sheep.getNavigation().stop();
+                    sl.addFreshEntity(sheep);
+                    if (i != 0) {
+                        sl.sendParticles(ParticleTypes.SMOKE, sheep.getX(), sheep.getY() + 0.7, sheep.getZ(), 10, 0.3, 0.4, 0.3, 0.02);
+                    }
+                }
+            }
+            SoundDirector.triggerDeadAir(p, 45);
+            StillHereNetworking.sendViewport(p, "they were waiting outside your door all night.", 0xDDE2E6, 3, 95, 0.8f);
+            d.addTerror(12.0);
+        });
+        reg(113, "Fake Inventory Intruder", EventPool.C_CHAT_UI_FOURTH_WALL, 1, 3, true, 4000, (p, d) -> {
+            BlockPos pos = aheadPos(p, 2);
+            ItemStack t1 = new ItemStack(Items.BLACK_CONCRETE); t1.set(DataComponents.CUSTOM_NAME, Component.literal("TURN"));
+            ItemStack t2 = new ItemStack(Items.BLACK_CONCRETE); t2.set(DataComponents.CUSTOM_NAME, Component.literal("AROUND"));
+            ItemStack t3 = new ItemStack(Items.RED_CONCRETE); t3.set(DataComponents.CUSTOM_NAME, Component.literal("NOW"));
+            WorldSignHelper.placeChest(p.serverLevel(), pos, List.of(t1, t2, t3));
+            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.15f, 0.8f);
+            StillHereNetworking.sendViewport(p, "TURN   AROUND   NOW", 0xFF3333, 0, 60, 6.0f);
+            NullChunkEntity nc = ModEntities.NULL_CHUNK.get().create(p.serverLevel());
+            if (nc != null) {
+                BlockPos behind = behindPos(p, 3);
+                nc.moveTo(behind.getX() + 0.5, p.getY(), behind.getZ() + 0.5, p.getYRot(), 0);
+                nc.setLifetimeTicks(48);
+                p.serverLevel().addFreshEntity(nc);
+            }
+            d.addTerror(16.0);
+        });
+        reg(114, "The Stalker Under Ice", EventPool.J_DARK_PSYCH_SNAP, 0, 4, false, 3600, (p, d) -> {
+            BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(p.serverLevel());
+            if (bp != null) {
+                bp.moveTo(p.getX(), Math.max(p.serverLevel().getMinBuildHeight() + 2, p.getY() - 3.5), p.getZ(), p.getYRot(), -85f);
+                bp.setWhiteoutChaser(false);
+                bp.setNoGravity(true);
+                p.serverLevel().addFreshEntity(bp);
+                ActiveHorrorScenarios.start(p, 114, p.blockPosition(), bp.getUUID());
+            }
+            StillHereNetworking.sendFakeSubtitle(p, "Something glides directly beneath your boots", 0, -1, 0, 90);
+            StillHereNetworking.sendViewport(p, "don't look down into the water.", 0xB8D4E6, 3, 85, 1.2f);
+            d.addTerror(11.0);
+        });
+        reg(115, "Hallway Light Sweep", EventPool.F_AUDIO_ANOMALY, 0, 4, false, 3000, (p, d) -> {
+            p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 90, 0, false, false));
+            SoundDirector.triggerDeadAir(p, 65);
+            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_BREATH.get(), 0.7f, 0.75f);
+            StillHereNetworking.sendViewport(p, "stop breathing. it's passing you.", 0xDCE0E8, 1, 95, 1.4f);
+            StillHereNetworking.sendFakeSubtitle(p, "Whisper (left ear): stop breathing", -1, 0, 0, 85);
+            d.addTerror(14.0);
+        });
+        reg(116, "The Broken Heartbeat", EventPool.G_ACUTE_SNAP, 1, 3, true, 4600, (p, d) -> {
+            // Plays warm golden nostalgia july_porch first, then abruptly cuts mid-note into flatline + lunge!
+            SoundDirector.playTrack(p, "july_porch");
+            StillHereNetworking.sendViewport(p, "just breathe for a second...", 0xFFEAD0, 3, 75, 0.0f);
+            ActiveHorrorScenarios.start(p, 116, p.blockPosition(), null);
+            d.addTerror(20.0);
+        });
+        reg(117, "The Hanging Silhouette", EventPool.G_ACUTE_SNAP, 0, 3, true, 3800, (p, d) -> {
+            NullChunkEntity nc = ModEntities.NULL_CHUNK.get().create(p.serverLevel());
+            if (nc != null) {
+                nc.moveTo(p.getX(), p.getY() + 5.5, p.getZ(), p.getYRot(), 85f);
+                nc.setNoGravity(true);
+                nc.setAnimState(NullChunkEntity.STATE_CEILING);
+                p.serverLevel().addFreshEntity(nc);
+                ActiveHorrorScenarios.start(p, 117, p.blockPosition(), nc.getUUID());
+            }
+            SoundDirector.playSfx(p, ModSounds.SFX_VOID_HUM.get(), 0.9f, 0.6f);
+            StillHereNetworking.sendFakeSubtitle(p, "Something hangs directly above you", 0, 1, 0, 60);
+            d.addTerror(16.0);
+        });
+        reg(118, "The Final Knock", EventPool.L_OVERWHELMING_GUILT, 2, 4, false, 5200, (p, d) -> {
+            BlockPos bp = p.blockPosition();
+            SoundDirector.playSfxAt(p, bp.north(3), ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.1f, 0.78f);
+            SoundDirector.playSfxAt(p, bp.south(3), ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.1f, 0.78f);
+            SoundDirector.playSfxAt(p, bp.east(3), ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.1f, 0.78f);
+            SoundDirector.playSfxAt(p, bp.west(3), ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.1f, 0.78f);
+            StillHereNetworking.sendFakeSubtitle(p, "Four heavy knocks (every wall at once)", 0, 0, 0, 60);
+            ActiveHorrorScenarios.start(p, 118, bp, null);
+            d.addGuilt(8.0, "locked every door while someone knocked");
+            d.addTerror(16.0);
         });
     }
 

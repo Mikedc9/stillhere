@@ -1,0 +1,635 @@
+package com.stillhere.world;
+
+import com.stillhere.StillHereMod;
+import com.stillhere.audio.SoundDirector;
+import com.stillhere.core.LethalityEngine;
+import com.stillhere.core.ModBlocks;
+import com.stillhere.core.ModSounds;
+import com.stillhere.core.StillHereNetworking;
+import com.stillhere.core.StillHereSavedData;
+import com.stillhere.entities.BlankPlayerEntity;
+import com.stillhere.entities.ModEntities;
+import com.stillhere.entities.NullChunkEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Orchestrates all 3 brand-new v1.1.0 isolated teleport setpiece dimensions:
+ * - Event #101: The Old House (stillhere:old_house) — nostalgic twilight cabin + sitting dog waiting at door
+ * - Event #102: Zero Light (stillhere:zero_light) — pitch-black flooded subterranean hunting maze
+ * - Event #103: Before It Loaded (stillhere:before_loaded) — 3x48 Alpha neon-grass bridge dissolving behind your heels
+ */
+public final class DimensionEventController {
+    public static final ResourceKey<Level> OLD_HOUSE_DIM = dimKey("old_house");
+    public static final ResourceKey<Level> ZERO_LIGHT_DIM = dimKey("zero_light");
+    public static final ResourceKey<Level> BEFORE_LOADED_DIM = dimKey("before_loaded");
+
+    private static final String OLD_HOUSE_DOG_TAG = "stillhere_old_house_dog";
+
+    private static class Session {
+        String kind; // old_house | zero_light | before_loaded
+        int ticks = 0;
+        int peacefulTicks = 0;
+        boolean shownDogText1 = false;
+        boolean shownDogText2 = false;
+        boolean provoked = false;
+        int provokeTicks = 0;
+        int poppedLamps = 0;
+        int vanishedZ = -2;
+        UUID hunterUuid = null;
+        final List<BlockPos> torches = new ArrayList<>();
+        final List<BlockPos> lamps = new ArrayList<>();
+    }
+
+    private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
+
+    private static ResourceKey<Level> dimKey(String path) {
+        return ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(StillHereMod.MOD_ID, path));
+    }
+
+    public static boolean isStillHereDimension(ResourceKey<Level> dim) {
+        return dim.location().getNamespace().equals(StillHereMod.MOD_ID);
+    }
+
+    private static void saveReturnAnchorIfNeeded(ServerPlayer player, StillHereSavedData data) {
+        if (!isStillHereDimension(player.serverLevel().dimension())) {
+            data.setWhiteoutReturn(
+                    player.serverLevel().dimension().location().toString(),
+                    player.getX(), player.getY(), player.getZ(),
+                    player.getYRot(), player.getXRot()
+            );
+        }
+    }
+
+    public static boolean returnToOrigin(ServerPlayer player, boolean giveBetaGrassProof) {
+        SESSIONS.remove(player.getUUID());
+        StillHereSavedData data = StillHereSavedData.get(player.server);
+        ServerLevel targetLevel = player.server.getLevel(Level.OVERWORLD);
+        double rx = 0.5, ry = 80.0, rz = 0.5;
+        float yaw = 0.0F, pitch = 0.0F;
+
+        if (data.hasWhiteoutReturn()) {
+            ResourceLocation dimRl = ResourceLocation.tryParse(data.getWhiteoutReturnDim());
+            if (dimRl != null) {
+                ServerLevel saved = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimRl));
+                if (saved != null) targetLevel = saved;
+            }
+            rx = data.getWhiteoutReturnX();
+            ry = data.getWhiteoutReturnY();
+            rz = data.getWhiteoutReturnZ();
+            yaw = data.getWhiteoutReturnYaw();
+            pitch = data.getWhiteoutReturnPitch();
+            data.clearWhiteoutReturn();
+        }
+        if (targetLevel == null) return false;
+
+        DimensionTransition transition = new DimensionTransition(
+                targetLevel, new Vec3(rx, ry, rz), Vec3.ZERO, yaw, pitch, DimensionTransition.DO_NOTHING);
+        ServerPlayer returned = (ServerPlayer) player.changeDimension(transition);
+        if (returned == null) returned = player;
+
+        if (giveBetaGrassProof) {
+            BlockPos under = BlockPos.containing(rx, ry - 0.5, rz);
+            if (!targetLevel.getBlockState(under).is(Blocks.BEDROCK)) {
+                targetLevel.setBlock(under, ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
+            }
+        }
+        StillHereNetworking.syncState(returned, data);
+        return true;
+    }
+
+    // =========================================================================
+    // EVENT #101 — THE OLD HOUSE (Old House + Sitting Dog)
+    // =========================================================================
+    public static boolean enterOldHouse(ServerPlayer player) {
+        ServerLevel dim = player.server.getLevel(OLD_HOUSE_DIM);
+        if (dim == null) return false;
+
+        StillHereSavedData data = StillHereSavedData.get(player.server);
+        saveReturnAnchorIfNeeded(player, data);
+        data.setEvent101Fired(true);
+
+        // Soft muted tape click (no loud jump)
+        SoundDirector.playSfx(player, ModSounds.SFX_TAPE_SKIP.get(), 0.75f, 0.9f);
+        StillHereNetworking.syncStateWithTransient(player, data, 0, 1, 0.25f, 8, false, 0, 0, 0, false);
+
+        // Build nostalgic oak & cobblestone island house around (0, 1, 0)
+        int y0 = 1;
+        Session s = new Session();
+        s.kind = "old_house";
+
+        // Clear any old wolves/entities in the arena
+        for (var e : dim.getEntitiesOfClass(Wolf.class, new AABB(-24, -4, -24, 24, 24, 24))) e.discard();
+        for (var e : dim.getEntitiesOfClass(BlankPlayerEntity.class, new AABB(-24, -4, -24, 24, 24, 24))) e.discard();
+        for (var e : dim.getEntitiesOfClass(NullChunkEntity.class, new AABB(-24, -4, -24, 24, 24, 24))) e.discard();
+
+        // Flat Alpha grass yard + wooden fence ring
+        for (int x = -14; x <= 14; x++) {
+            for (int z = -14; z <= 14; z++) {
+                dim.setBlock(new BlockPos(x, y0 - 1, z), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
+                for (int y = y0; y <= y0 + 7; y++) dim.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                if (Math.abs(x) == 13 || Math.abs(z) == 13) {
+                    dim.setBlock(new BlockPos(x, y0, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+                }
+            }
+        }
+        // Cobblestone path to front door
+        for (int z = -9; z <= -3; z++) {
+            dim.setBlock(new BlockPos(0, y0 - 1, z), Blocks.COBBLESTONE.defaultBlockState(), 3);
+        }
+
+        // Nostalgic 9x5x9 oak & cobble house (x=-4..4, z=-3..5)
+        for (int x = -4; x <= 4; x++) {
+            for (int y = y0; y <= y0 + 5; y++) {
+                for (int z = -3; z <= 5; z++) {
+                    boolean shell = x == -4 || x == 4 || z == -3 || z == 5 || y == y0 + 5;
+                    if (y == y0 && (x == -4 || x == 4 || z == -3 || z == 5)) {
+                        dim.setBlock(new BlockPos(x, y, z), Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    } else if (shell) {
+                        dim.setBlock(new BlockPos(x, y, z), (y == y0 + 5 ? Blocks.COBBLESTONE : Blocks.OAK_PLANKS).defaultBlockState(), 3);
+                    } else {
+                        dim.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+            for (int z = -2; z <= 4; z++) {
+                dim.setBlock(new BlockPos(x, y0 - 1, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            }
+        }
+        // Closed oak front door at (0, y0, -3)
+        dim.setBlock(new BlockPos(0, y0, -3), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
+        dim.setBlock(new BlockPos(0, y0 + 1, -3), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        // Glass windows
+        dim.setBlock(new BlockPos(-2, y0 + 1, -3), Blocks.GLASS.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(2, y0 + 1, -3), Blocks.GLASS.defaultBlockState(), 3);
+
+        // Interior: dusty crafting table, empty furnace, crooked oak staircase, pale poster squares, warm torches
+        dim.setBlock(new BlockPos(-3, y0, 3), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(-3, y0, 4), Blocks.FURNACE.defaultBlockState(), 3);
+        // Crooked staircase along east wall
+        dim.setBlock(new BlockPos(3, y0, 2), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
+        dim.setBlock(new BlockPos(3, y0 + 1, 3), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
+        dim.setBlock(new BlockPos(3, y0 + 2, 4), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+        // Pale poster-mark squares on plank wall
+        dim.setBlock(new BlockPos(-1, y0 + 2, 5), Blocks.WHITE_TERRACOTTA.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(1, y0 + 2, 5), Blocks.LIGHT_GRAY_TERRACOTTA.defaultBlockState(), 3);
+        // Warm flickering torches
+        BlockPos[] tPos = {
+                new BlockPos(-3, y0 + 2, -2), new BlockPos(3, y0 + 2, -2),
+                new BlockPos(-3, y0 + 2, 4), new BlockPos(2, y0 + 2, 4),
+                new BlockPos(-1, y0 + 1, -4)
+        };
+        for (BlockPos tp : tPos) {
+            dim.setBlock(tp, Blocks.TORCH.defaultBlockState(), 3);
+            s.torches.add(tp);
+        }
+        // Empty bowl on floor beside the dog
+        ItemEntity bowl = new ItemEntity(dim, -1.2, y0 + 0.1, 0.8, new ItemStack(Items.BOWL));
+        bowl.setPickUpDelay(32767);
+        bowl.setUnlimitedLifetime();
+        dim.addFreshEntity(bowl);
+
+        // Classic tamed wolf sitting silently on wooden floor staring straight at the closed front door!
+        Wolf dog = EntityType.WOLF.create(dim);
+        if (dog != null) {
+            dog.moveTo(0.5, y0, 1.0, 180.0F, 0.0F);
+            dog.setTame(true, false);
+            dog.setOwnerUUID(player.getUUID());
+            dog.setOrderedToSit(true);
+            dog.setInSittingPose(true);
+            dog.setPersistenceRequired();
+            dog.addTag(OLD_HOUSE_DOG_TAG);
+            dim.addFreshEntity(dog);
+        }
+
+        // Teleport player onto front path looking toward the house
+        DimensionTransition tr = new DimensionTransition(dim, new Vec3(0.5, y0, -8.5), Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING);
+        ServerPlayer moved = (ServerPlayer) player.changeDimension(tr);
+        if (moved == null) moved = player;
+
+        SESSIONS.put(moved.getUUID(), s);
+        SoundDirector.playTrack(moved, "porch_dog");
+        StillHereNetworking.sendFakeSubtitle(moved, "Warm air from an old oak house", 0, 0, 1, 80);
+        StillHereNetworking.syncState(moved, data);
+        return true;
+    }
+
+    // =========================================================================
+    // EVENT #102 — ZERO LIGHT (Subterranean Hunting Maze)
+    // =========================================================================
+    public static boolean enterZeroLight(ServerPlayer player) {
+        ServerLevel dim = player.server.getLevel(ZERO_LIGHT_DIM);
+        if (dim == null) return false;
+
+        StillHereSavedData data = StillHereSavedData.get(player.server);
+        saveReturnAnchorIfNeeded(player, data);
+        data.setEvent102Fired(true);
+
+        SoundDirector.playSfx(player, ModSounds.SFX_FUSE_POP.get(), 1.1f, 0.9f);
+        StillHereNetworking.syncStateWithTransient(player, data, 0, 2, 0.95f, 10, false, 0, 0, 0, false);
+
+        int y0 = 1;
+        Session s = new Session();
+        s.kind = "zero_light";
+
+        for (var e : dim.getEntitiesOfClass(NullChunkEntity.class, new AABB(-40, -4, -10, 40, 20, 65))) e.discard();
+
+        // Winding flooded stone-brick corridor (L-bend + long final hall to glowing oak door at x=12, z=44)
+        // Segment 1: x=-1..1, z=0..22
+        buildCorridorBox(dim, -2, y0, -1, 2, y0 + 4, 23);
+        // Segment 2: x=0..13, z=20..22
+        buildCorridorBox(dim, -1, y0, 19, 14, y0 + 4, 23);
+        // Segment 3: x=11..13, z=21..46
+        buildCorridorBox(dim, 10, y0, 20, 14, y0 + 4, 47);
+
+        // Ankle-deep water along corridor floor
+        for (int z = 0; z <= 22; z++) dim.setBlock(new BlockPos(0, y0, z), Blocks.WATER.defaultBlockState(), 3);
+        for (int x = 0; x <= 12; x++) dim.setBlock(new BlockPos(x, y0, 21), Blocks.WATER.defaultBlockState(), 3);
+        for (int z = 21; z <= 44; z++) dim.setBlock(new BlockPos(12, y0, z), Blocks.WATER.defaultBlockState(), 3);
+
+        // Sputtering redstone lamps down the ceiling that pop out one by one!
+        BlockPos[] lampList = {
+                new BlockPos(0, y0 + 3, 6), new BlockPos(0, y0 + 3, 14),
+                new BlockPos(4, y0 + 3, 21), new BlockPos(10, y0 + 3, 21),
+                new BlockPos(12, y0 + 3, 29), new BlockPos(12, y0 + 3, 37)
+        };
+        for (BlockPos lp : lampList) {
+            dim.setBlock(lp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true), 3);
+            dim.setBlock(lp.above(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+            s.lamps.add(lp);
+        }
+
+        // Single dimly glowing wooden oak exit door at (12, y0+1, 46)
+        dim.setBlock(new BlockPos(12, y0, 45), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(12, y0 + 1, 46), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
+        dim.setBlock(new BlockPos(12, y0 + 2, 46), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        dim.setBlock(new BlockPos(12, y0 + 3, 45), Blocks.GLOWSTONE.defaultBlockState(), 3);
+
+        // Spawn full-black NULL_CHUNK waiting down the corridor at the bend
+        NullChunkEntity hunter = ModEntities.NULL_CHUNK.get().create(dim);
+        if (hunter != null) {
+            hunter.moveTo(12.5, y0 + 1, 34.5, 180.0F, 0.0F);
+            hunter.setAnimState(NullChunkEntity.STATE_UNFOLD);
+            dim.addFreshEntity(hunter);
+            s.hunterUuid = hunter.getUUID();
+        }
+
+        DimensionTransition tr = new DimensionTransition(dim, new Vec3(0.5, y0 + 1.0, 1.5), Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING);
+        ServerPlayer moved = (ServerPlayer) player.changeDimension(tr);
+        if (moved == null) moved = player;
+
+        // Give single dying torch if offhand is empty
+        if (moved.getOffhandItem().isEmpty()) {
+            moved.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(Items.REDSTONE_TORCH));
+        }
+
+        SESSIONS.put(moved.getUUID(), s);
+        SoundDirector.playTrack(moved, "under_the_floor");
+        StillHereNetworking.sendViewport(moved, "FIND THE WOODEN DOOR.", 0xFFBBBB, 0, 75, 2.5f);
+        StillHereNetworking.syncState(moved, data);
+        return true;
+    }
+
+    private static void buildCorridorBox(ServerLevel dim, int x1, int y1, int z1, int x2, int y2, int z2) {
+        for (int x = x1; x <= x2; x++) {
+            for (int y = y1 - 1; y <= y2; y++) {
+                for (int z = z1; z <= z2; z++) {
+                    boolean shell = x == x1 || x == x2 || y == y1 - 1 || y == y2 || z == z1 || z == z2;
+                    BlockState cur = dim.getBlockState(new BlockPos(x, y, z));
+                    if (!shell) {
+                        dim.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                    } else if (!cur.isAir() || y == y1 - 1 || y == y2) {
+                        dim.setBlock(new BlockPos(x, y, z), (y == y1 - 1 ? Blocks.MOSSY_COBBLESTONE : Blocks.STONE_BRICKS).defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // EVENT #103 — BEFORE IT LOADED (Floating Alpha Edge)
+    // =========================================================================
+    public static boolean enterBeforeLoaded(ServerPlayer player) {
+        ServerLevel dim = player.server.getLevel(BEFORE_LOADED_DIM);
+        if (dim == null) return false;
+
+        StillHereSavedData data = StillHereSavedData.get(player.server);
+        saveReturnAnchorIfNeeded(player, data);
+        data.setEvent103Fired(true);
+
+        SoundDirector.playSfx(player, ModSounds.SFX_GLASS_SHATTER_SCARE.get(), 1.0f, 0.85f);
+        StillHereNetworking.syncStateWithTransient(player, data, 0, 3, 0.9f, 12, false, 0, 0, 0, false);
+
+        int y0 = 64;
+        Session s = new Session();
+        s.kind = "before_loaded";
+
+        for (var e : dim.getEntitiesOfClass(BlankPlayerEntity.class, new AABB(-30, 50, -10, 30, 85, 65))) e.discard();
+
+        // Build lonely razor-flat 3x48 strip of classic Alpha neon-green grass at Y=64
+        for (int z = 0; z < 48; z++) {
+            for (int x = -1; x <= 1; x++) {
+                dim.setBlock(new BlockPos(x, y0 - 1, z), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(x, y0, z), Blocks.AIR.defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(x, y0 + 1, z), Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        // Lone freestanding oak door at the far end (0, y0, 46)
+        dim.setBlock(new BlockPos(0, y0, 46), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
+        dim.setBlock(new BlockPos(0, y0 + 1, 46), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+
+        // 4 motionless Steve-skinned BLANK_PLAYER silhouettes on isolated 1x1 dirt pillars staring across the void
+        int[][] pillars = {{-7, 10}, {8, 19}, {-9, 29}, {7, 38}};
+        for (int[] pl : pillars) {
+            dim.setBlock(new BlockPos(pl[0], y0 - 1, pl[1]), Blocks.DIRT.defaultBlockState(), 3);
+            BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(dim);
+            if (bp != null) {
+                bp.moveTo(pl[0] + 0.5, y0, pl[1] + 0.5, pl[0] < 0 ? -90.0F : 90.0F, 0.0F);
+                bp.setWhiteoutChaser(false);
+                dim.addFreshEntity(bp);
+            }
+        }
+
+        // Half-cut starter house hanging disconnected across the gap
+        for (int dx = 0; dx <= 4; dx++) for (int dy = 0; dy <= 3; dy++) {
+            dim.setBlock(new BlockPos(-14 + dx, y0 + dy, 22), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            dim.setBlock(new BlockPos(11 + dx, y0 + 2 + dy, 33), Blocks.COBBLESTONE.defaultBlockState(), 3);
+        }
+
+        DimensionTransition tr = new DimensionTransition(dim, new Vec3(0.5, y0, 1.5), Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING);
+        ServerPlayer moved = (ServerPlayer) player.changeDimension(tr);
+        if (moved == null) moved = player;
+
+        SESSIONS.put(moved.getUUID(), s);
+        SoundDirector.playTrack(moved, "flat_sky");
+        StillHereNetworking.sendViewport(moved, "KEEP WALKING FORWARD.", 0xE6F2FF, 0, 80, 1.0f);
+        StillHereNetworking.syncState(moved, data);
+        return true;
+    }
+
+    // =========================================================================
+    // PER-TICK SETPIECE CHOREOGRAPHY
+    // =========================================================================
+    public static void tick(ServerLevel level, ServerPlayer player, StillHereSavedData data) {
+        Session s = SESSIONS.get(player.getUUID());
+        if (s == null) return;
+
+        if (!isStillHereDimension(level.dimension())) {
+            SESSIONS.remove(player.getUUID());
+            return;
+        }
+        s.ticks++;
+
+        switch (s.kind) {
+            case "old_house" -> tickOldHouse(level, player, data, s);
+            case "zero_light" -> tickZeroLight(level, player, data, s);
+            case "before_loaded" -> tickBeforeLoaded(level, player, data, s);
+            default -> {}
+        }
+    }
+
+    private static void tickOldHouse(ServerLevel level, ServerPlayer player, StillHereSavedData data, Session s) {
+        if (s.provoked) {
+            s.provokeTicks++;
+            if (s.provokeTicks == 35) {
+                boolean killed = LethalityEngine.resolveCatch(
+                        player, LethalityEngine.BROKE_PROMISE, true, false,
+                        "YOU SHOULDN'T HAVE HURT HIM.");
+                if (!killed) {
+                    SoundDirector.playTrack(player, "did_you_mean_to");
+                    returnToOrigin(player, false);
+                } else {
+                    SESSIONS.remove(player.getUUID());
+                }
+            }
+            return;
+        }
+
+        // Fog loop outside if player tries to sprint away from the house
+        double distFromCenter = Math.hypot(player.getX() - 0.5, player.getZ() - 1.0);
+        if (distFromCenter > 13.0) {
+            player.teleportTo(0.5, 1.0, -7.5);
+            StillHereNetworking.sendViewport(player, "the fog won't let you leave without saying goodbye.", 0xDDD6CC, 0, 75, 0.5f);
+            return;
+        }
+
+        // Check proximity to the sitting dog at (0.5, 1, 1.0)
+        double distDog = player.position().distanceTo(new Vec3(0.5, 1.0, 1.0));
+        if (distDog < 5.0) {
+            if (!s.shownDogText1) {
+                s.shownDogText1 = true;
+                SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.9f, 1.0f);
+                StillHereNetworking.sendViewport(player, "HE NEVER MOVED.", 0xF5EDE2, 0, 95, 0.2f);
+            }
+            if (s.peacefulTicks == 55 && !s.shownDogText2) {
+                s.shownDogText2 = true;
+                StillHereNetworking.sendViewport(player, "YOU LEFT HIM SITTING HERE.", 0xFFE0D0, 0, 100, 0.3f);
+            }
+            s.peacefulTicks++;
+
+            // Also accelerate peaceful completion if player drops food/bone near the dog
+            boolean droppedFood = !level.getEntitiesOfClass(ItemEntity.class, new AABB(-2, 0, -1, 3, 3, 3),
+                    ie -> ie.getItem().is(Items.BONE) || ie.getItem().is(Items.BEEF) || ie.getItem().is(Items.COOKED_BEEF)
+                            || ie.getItem().is(Items.PORKCHOP) || ie.getItem().is(Items.COOKED_PORKCHOP) || ie.getItem().is(Items.BREAD)).isEmpty();
+            if (droppedFood && s.peacefulTicks < 130) {
+                s.peacefulTicks = 135;
+            }
+
+            // Peaceful path completion (~8s = 160 ticks)
+            if (s.peacefulTicks >= 160) {
+                data.addGuilt(-8.0, null);
+                data.addAche(10.0);
+                ItemStack gift = new ItemStack(Items.POPPY);
+                gift.set(DataComponents.CUSTOM_NAME, Component.literal("Still Waiting"));
+                if (!player.getInventory().add(gift)) {
+                    player.drop(gift, false);
+                }
+                SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.8f, 0.92f);
+                StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 115, 0.0f);
+                returnToOrigin(player, false);
+            }
+        }
+    }
+
+    private static void triggerOldHouseProvocation(ServerLevel level, ServerPlayer player, StillHereSavedData data, Session s) {
+        if (s.provoked) return;
+        s.provoked = true;
+        s.provokeTicks = 0;
+
+        // Extinguish every torch instantaneously & seal doorway into pitch-black wall
+        for (BlockPos tp : s.torches) {
+            level.setBlock(tp, Blocks.AIR.defaultBlockState(), 3);
+        }
+        level.setBlock(new BlockPos(0, 1, -3), ModBlocks.VOID_SEAM_BLOCK.get().defaultBlockState(), 3);
+        level.setBlock(new BlockPos(0, 2, -3), ModBlocks.VOID_SEAM_BLOCK.get().defaultBlockState(), 3);
+
+        SoundDirector.playSfx(player, ModSounds.SFX_FUSE_POP.get(), 1.2f, 0.8f);
+        SoundDirector.playSfx(player, ModSounds.SFX_NECK_SNAP.get(), 1.2f, 0.85f);
+        StillHereNetworking.syncStateWithTransient(player, data, 35, 2, 1.0f, 38, false, 0, 0, 0, false);
+        StillHereNetworking.sendViewport(player, "YOU NEVER CARED.", 0xFF3333, 0, 65, 6.0f);
+        data.addGuilt(25.0, "broke the promise inside the old house");
+        data.addTerror(25.0);
+
+        // Lunge full-black NULL_CHUNK from behind staircase
+        NullChunkEntity nc = ModEntities.NULL_CHUNK.get().create(level);
+        if (nc != null) {
+            nc.moveTo(2.5, 1.0, 2.5, 90.0F, 0.0F);
+            nc.setAnimState(NullChunkEntity.STATE_BLINK_RUSH);
+            level.addFreshEntity(nc);
+        }
+    }
+
+    private static void tickZeroLight(ServerLevel level, ServerPlayer player, StillHereSavedData data, Session s) {
+        // Escape check: reached the warmly glowing wooden oak door at (12, y, 45+)
+        if (player.getX() > 10.0 && player.getZ() >= 44.0) {
+            SoundDirector.playSfx(player, ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.0f, 1.0f);
+            StillHereNetworking.sendViewport(player, "YOU MADE IT OUT.", 0xE8F0E8, 0, 75, 0.5f);
+            returnToOrigin(player, false);
+            return;
+        }
+
+        // Dramatic text & lamp pop-out sequence
+        if (s.ticks == 40) {
+            SoundDirector.playSfx(player, ModSounds.SFX_SPRINT_STEPS.get(), 0.8f, 0.85f);
+            StillHereNetworking.sendViewport(player, "HEAR THAT?", 0xFFDDDD, 0, 55, 2.5f);
+        } else if (s.ticks == 140) {
+            StillHereNetworking.sendViewport(player, "DON'T BLINK", 0xFFFFFF, 0, 55, 3.5f);
+        } else if (s.ticks == 260) {
+            StillHereNetworking.sendViewport(player, "NO ONE CAN HEAR YOU DOWN HERE.", 0xFF6666, 0, 75, 4.0f);
+        }
+
+        // Pop redstone lamps out one by one straight down the hallway
+        if (s.ticks % 110 == 60 && s.poppedLamps < s.lamps.size()) {
+            BlockPos lp = s.lamps.get(s.poppedLamps++);
+            level.setBlock(lp.above(), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            level.setBlock(lp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false), 3);
+            SoundDirector.playSfx(player, ModSounds.SFX_LIGHTBULB_POP.get(), 1.1f, 0.82f);
+        }
+
+        // Hunt player slowly with NULL_CHUNK; catch or 55s timeout triggers ambush
+        boolean caught = s.ticks >= 1100;
+        if (!caught && s.hunterUuid != null) {
+            var ent = level.getEntity(s.hunterUuid);
+            if (ent instanceof NullChunkEntity nc) {
+                if (s.ticks % 20 == 0) {
+                    Vec3 dir = player.position().subtract(nc.position());
+                    if (dir.length() > 2.3) {
+                        Vec3 step = dir.normalize().scale(1.35);
+                        nc.setPos(nc.getX() + step.x, nc.getY(), nc.getZ() + step.z);
+                    }
+                }
+                if (nc.distanceTo(player) < 2.3) caught = true;
+            }
+        }
+
+        if (caught) {
+            boolean killed = LethalityEngine.resolveCatch(
+                    player, LethalityEngine.LEFT_IN_DARK, false, false,
+                    "SOMETHING DRAGGED YOU OUT OF THE DARK.");
+            if (!killed) {
+                returnToOrigin(player, false);
+            } else {
+                SESSIONS.remove(player.getUUID());
+            }
+        }
+    }
+
+    private static void tickBeforeLoaded(ServerLevel level, ServerPlayer player, StillHereSavedData data, Session s) {
+        // Reached freestanding oak door at Z >= 45 -> bright white glare & clean return!
+        if (player.getZ() >= 44.5) {
+            StillHereNetworking.syncStateWithTransient(player, data, 0, 3, 1.0f, 18, false, 0, 0, 0, false);
+            StillHereNetworking.sendViewport(player, "YOU WEREN'T SUPPOSED TO SEE HOW LITTLE WAS LEFT.", 0xFFFFFF, 0, 105, 1.8f);
+            SoundDirector.playSfx(player, ModSounds.SFX_SNAP_BOOM.get(), 0.9f, 1.1f);
+            returnToOrigin(player, true);
+            return;
+        }
+
+        // Grass blocks behind your heels vanish one by one into void every 10 ticks!
+        if (s.ticks > 35 && s.ticks % 10 == 0 && s.vanishedZ < 45) {
+            s.vanishedZ++;
+            for (int x = -1; x <= 1; x++) {
+                level.setBlock(new BlockPos(x, 63, s.vanishedZ), Blocks.AIR.defaultBlockState(), 3);
+            }
+            if (s.vanishedZ % 6 == 0) {
+                SoundDirector.playSfx(player, ModSounds.SFX_TAPE_SKIP.get(), 0.65f, 0.8f);
+            }
+        }
+
+        // Fell into the void or hesitated until floor ran out
+        if (player.getY() < 52.0) {
+            boolean killed = LethalityEngine.resolveCatch(
+                    player, LethalityEngine.FORGOT_WAY_BACK, false, true,
+                    "YOU FELL BEFORE THE WORLD FINISHED LOADING.");
+            if (!killed) {
+                returnToOrigin(player, true);
+            } else {
+                SESSIONS.remove(player.getUUID());
+            }
+        }
+    }
+
+    // Event #101 provocation hooks: breaking blocks inside Old House OR attacking the sitting dog!
+    @SubscribeEvent
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer sp)) return;
+        if (!sp.serverLevel().dimension().equals(OLD_HOUSE_DIM)) return;
+        Session s = SESSIONS.get(sp.getUUID());
+        if (s != null && "old_house".equals(s.kind)) {
+            triggerOldHouseProvocation(sp.serverLevel(), sp, StillHereSavedData.get(sp.server), s);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityHurt(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof Wolf wolf)) return;
+        if (!wolf.getTags().contains(OLD_HOUSE_DOG_TAG)) return;
+        event.setCanceled(true); // Dog cannot die — triggers terrifying provocation sequence!
+        if (event.getSource().getEntity() instanceof ServerPlayer sp) {
+            Session s = SESSIONS.get(sp.getUUID());
+            if (s != null && "old_house".equals(s.kind)) {
+                triggerOldHouseProvocation(sp.serverLevel(), sp, StillHereSavedData.get(sp.server), s);
+            }
+        }
+    }
+
+    private DimensionEventController() {
+    }
+}

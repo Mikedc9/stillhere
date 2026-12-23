@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:basement_cutout",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100105,
+    "spacing": 30,
+    "separation": 11
+  }
+}

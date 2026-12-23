@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:one_street_town",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100115,
+    "spacing": 32,
+    "separation": 12
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:half_crossing",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100108,
+    "spacing": 34,
+    "separation": 12
+  }
+}

@@ -82,11 +82,19 @@ public class StillHereSavedData extends SavedData {
     private boolean houseLoopExtinguished = false;
     private boolean corruptionPausedByWitness = false;
 
-    // Event #87 Whiteout non-lethal return anchor
+    // Event #87 Whiteout & v1.1.0 Teleport Setpieces (#101-#103) return anchor
     private boolean hasWhiteoutReturn = false;
     private String whiteoutReturnDim = "minecraft:overworld";
     private double whiteoutReturnX, whiteoutReturnY, whiteoutReturnZ;
     private float whiteoutReturnYaw, whiteoutReturnPitch;
+
+    // v1.1.0 Conditional Lethality & Post-Death Mercy state
+    private long postDeathMercyUntilTick = 0L;
+    private int lethalOverrideMode = 0; // 0=normal, 1=force, -1=off
+    private int entityAttackCount = 0;
+    private boolean event101Fired = false;
+    private boolean event102Fired = false;
+    private boolean event103Fired = false;
 
     // Event tracking
     private final Set<Integer> triggeredEvents = new HashSet<>();
@@ -264,6 +272,19 @@ public class StillHereSavedData extends SavedData {
     public float getWhiteoutReturnPitch() { return whiteoutReturnPitch; }
     public void clearWhiteoutReturn() { this.hasWhiteoutReturn = false; setDirty(); }
 
+    public long getPostDeathMercyUntilTick() { return postDeathMercyUntilTick; }
+    public void setPostDeathMercyUntilTick(long tick) { this.postDeathMercyUntilTick = Math.max(0L, tick); setDirty(); }
+    public int getLethalOverrideMode() { return lethalOverrideMode; }
+    public void setLethalOverrideMode(int mode) { this.lethalOverrideMode = Mth.clamp(mode, -1, 1); setDirty(); }
+    public int getEntityAttackCount() { return entityAttackCount; }
+    public void incrementEntityAttackCount() { this.entityAttackCount++; setDirty(); }
+    public boolean isEvent101Fired() { return event101Fired; }
+    public void setEvent101Fired(boolean v) { this.event101Fired = v; setDirty(); }
+    public boolean isEvent102Fired() { return event102Fired; }
+    public void setEvent102Fired(boolean v) { this.event102Fired = v; setDirty(); }
+    public boolean isEvent103Fired() { return event103Fired; }
+    public void setEvent103Fired(boolean v) { this.event103Fired = v; setDirty(); }
+
     public void markEventTriggered(int eventId, long currentTick, long cooldownTicks) {
         triggeredEvents.add(eventId);
         eventCooldowns.put(eventId, currentTick + cooldownTicks);
@@ -306,6 +327,12 @@ public class StillHereSavedData extends SavedData {
         this.houseLoopExtinguished = false;
         this.corruptionPausedByWitness = false;
         this.hasWhiteoutReturn = false;
+        this.postDeathMercyUntilTick = 0L;
+        this.lethalOverrideMode = 0;
+        this.entityAttackCount = 0;
+        this.event101Fired = false;
+        this.event102Fired = false;
+        this.event103Fired = false;
         this.triggeredEvents.clear();
         this.eventCooldowns.clear();
         this.memoryBuffer = new MemoryBuffer();
@@ -347,6 +374,12 @@ public class StillHereSavedData extends SavedData {
         tag.putDouble("whiteoutReturnZ", whiteoutReturnZ);
         tag.putFloat("whiteoutReturnYaw", whiteoutReturnYaw);
         tag.putFloat("whiteoutReturnPitch", whiteoutReturnPitch);
+        tag.putLong("postDeathMercyUntilTick", postDeathMercyUntilTick);
+        tag.putInt("lethalOverrideMode", lethalOverrideMode);
+        tag.putInt("entityAttackCount", entityAttackCount);
+        tag.putBoolean("event101Fired", event101Fired);
+        tag.putBoolean("event102Fired", event102Fired);
+        tag.putBoolean("event103Fired", event103Fired);
 
         tag.put("triggeredEvents", new IntArrayTag(triggeredEvents.stream().mapToInt(Integer::intValue).toArray()));
         CompoundTag cds = new CompoundTag();
@@ -399,6 +432,12 @@ public class StillHereSavedData extends SavedData {
         data.whiteoutReturnZ = tag.getDouble("whiteoutReturnZ");
         data.whiteoutReturnYaw = tag.getFloat("whiteoutReturnYaw");
         data.whiteoutReturnPitch = tag.getFloat("whiteoutReturnPitch");
+        data.postDeathMercyUntilTick = tag.getLong("postDeathMercyUntilTick");
+        data.lethalOverrideMode = tag.getInt("lethalOverrideMode");
+        data.entityAttackCount = tag.getInt("entityAttackCount");
+        data.event101Fired = tag.getBoolean("event101Fired");
+        data.event102Fired = tag.getBoolean("event102Fired");
+        data.event103Fired = tag.getBoolean("event103Fired");
 
         if (tag.contains("triggeredEvents", Tag.TAG_INT_ARRAY)) {
             for (int id : tag.getIntArray("triggeredEvents")) {

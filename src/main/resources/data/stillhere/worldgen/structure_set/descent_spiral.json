@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:descent_spiral",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100104,
+    "spacing": 36,
+    "separation": 14
+  }
+}

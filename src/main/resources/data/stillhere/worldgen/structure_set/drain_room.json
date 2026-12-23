@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:drain_room",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100107,
+    "spacing": 34,
+    "separation": 12
+  }
+}

@@ -27,7 +27,7 @@ public final class CorruptionEngine {
 
     public static void tick(ServerLevel level, ServerPlayer player, StillHereSavedData data) {
         if (data.getPhase() >= 5 || data.isCorruptionPausedByWitness()) return;
-        if (level.dimension().equals(WhiteoutController.WHITEOUT_DIMENSION)) return;
+        if (DimensionEventController.isStillHereDimension(level.dimension())) return;
 
         ticker++;
         int stage = data.getCorruptionStage();

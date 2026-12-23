@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:floating_dirt_hut",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100113,
+    "spacing": 24,
+    "separation": 8
+  }
+}

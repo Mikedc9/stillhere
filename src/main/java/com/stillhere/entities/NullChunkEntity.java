@@ -55,12 +55,20 @@ public class NullChunkEntity extends AbstractStillHereEntity {
                 Vec3 step = dir.normalize().scale(1.6);
                 this.setPos(this.getX() + step.x, this.getY(), this.getZ() + step.z);
             } else {
-                // Non-lethal blackout ambush Snap
+                // Dark ambush Snap with conditional lethality roll (v1.1.0)
                 StillHereSavedData data = StillHereSavedData.get(sp.server);
-                data.addTerror(12.0);
-                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_LIGHTBULB_POP.get(), SoundSource.HOSTILE, 1.0f, 0.8f);
-                StillHereNetworking.syncStateWithTransient(sp, data, 0, 2, 0.9f, 16, false, 0, 0, 0, false);
-                StillHereNetworking.sendFakeSubtitle(sp, "Breathing (same room)", 0, 0, -1, 60);
+                data.addTerror(16.0);
+                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_LIGHTBULB_POP.get(), SoundSource.HOSTILE, 1.0f, 0.75f);
+                boolean killed = com.stillhere.core.LethalityEngine.resolveCatch(
+                        sp,
+                        com.stillhere.core.LethalityEngine.LEFT_IN_DARK,
+                        false,
+                        false,
+                        "IT REACHED YOU IN THE DARK."
+                );
+                if (!killed) {
+                    StillHereNetworking.sendFakeSubtitle(sp, "Breathing (same room)", 0, 0, -1, 60);
+                }
                 this.discard();
             }
         } else if (getAnimState() == STATE_BLINK_RUSH) {

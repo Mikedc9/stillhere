@@ -2,6 +2,7 @@ package com.stillhere;
 
 import com.mojang.logging.LogUtils;
 import com.stillhere.commands.StillHereCommands;
+import com.stillhere.core.LethalityEngine;
 import com.stillhere.core.ModBlocks;
 import com.stillhere.core.ModCreativeTabs;
 import com.stillhere.core.ModItems;
@@ -11,10 +12,12 @@ import com.stillhere.core.StillHereConfig;
 import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.TensionEngine;
 import com.stillhere.entities.ModEntities;
+import com.stillhere.events.ActiveHorrorScenarios;
 import com.stillhere.events.ClosureManager;
 import com.stillhere.events.EventDirector;
 import com.stillhere.events.EventRegistry;
 import com.stillhere.world.CorruptionEngine;
+import com.stillhere.world.DimensionEventController;
 import com.stillhere.world.LiminalStructureManager;
 import com.stillhere.world.WhiteoutController;
 import net.neoforged.bus.api.IEventBus;
@@ -49,15 +52,19 @@ public class StillHereMod {
         // Game bus events
         NeoForge.EVENT_BUS.register(TensionEngine.class);
         NeoForge.EVENT_BUS.register(ClosureManager.class);
+        NeoForge.EVENT_BUS.register(LethalityEngine.class);
+        NeoForge.EVENT_BUS.register(DimensionEventController.class);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> StillHereCommands.register(e.getDispatcher()));
 
-        // Slice 4 world hooks
+        // Slice 4 & v1.1.0 world hooks
         SliceHooks.structureSpawner = LiminalStructureManager::spawnStructure;
         SliceHooks.whiteoutHandler = (player, enter) -> enter
                 ? WhiteoutController.enterWhiteout(player)
                 : WhiteoutController.exitWhiteout(player);
         SliceHooks.worldSliceTicker = (level, player, data) -> {
             LiminalStructureManager.tickActiveLoops(level, player, data);
+            DimensionEventController.tick(level, player, data);
+            ActiveHorrorScenarios.tick(level, player, data);
             CorruptionEngine.tick(level, player, data);
         };
 

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:hallway_09",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100103,
+    "spacing": 32,
+    "separation": 12
+  }
+}

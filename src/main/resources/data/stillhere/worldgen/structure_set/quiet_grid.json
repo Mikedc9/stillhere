@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:quiet_grid",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100106,
+    "spacing": 38,
+    "separation": 14
+  }
+}

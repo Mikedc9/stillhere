@@ -42,7 +42,23 @@ public final class EventDirector {
         }
         if (!data.isEvent87Fired() && data.getPhase() >= 1 && active > 20 * 960 && StillHereConfig.COMMON.enableBetaWhiteout.get()) {
             EventRegistry.trigger(player, 87);
-            data.setMercyWindowTicks(20 * 300);
+            data.setMercyWindowTicks(20 * 240);
+            return;
+        }
+        // v1.1.0 Organic Teleport Setpiece Triggers (#101 Old House, #102 Zero Light, #103 Before It Loaded)
+        if (!data.isEvent101Fired() && data.getPhase() >= 1 && active > 20 * 1350 && (level.getDayTime() % 24000L >= 11500L || data.getIgnoredKnocks() >= 1)) {
+            EventRegistry.trigger(player, 101);
+            data.setMercyWindowTicks(20 * 260);
+            return;
+        }
+        if (!data.isEvent102Fired() && data.getPhase() >= 1 && active > 20 * 1750 && (player.getY() < 54 || data.getTerror() >= 72.0)) {
+            EventRegistry.trigger(player, 102);
+            data.setMercyWindowTicks(20 * 260);
+            return;
+        }
+        if (!data.isEvent103Fired() && data.getPhase() >= 2 && active > 20 * 2300 && (level.canSeeSky(player.blockPosition()) || data.getCorruption() >= 38.0)) {
+            EventRegistry.trigger(player, 103);
+            data.setMercyWindowTicks(20 * 280);
             return;
         }
         // Guaranteed Stage 4 Climax (#100 The Last Witness)
@@ -67,22 +83,22 @@ public final class EventDirector {
             }
         }
 
-        // Regular event pacing scaled by phase & PacePreset
+        // Regular event pacing scaled by phase & PacePreset (v1.1.0: tighter, scarier pacing!)
         long baseInterval = switch (data.getPhase()) {
-            case 0 -> 20 * 140; // Fast oppressive early terror
-            case 1 -> 20 * 160;
-            case 2 -> 20 * 200;
-            case 3 -> 20 * 240;
-            default -> 20 * 260;
+            case 0 -> 20 * 95;  // Faster oppressive early terror
+            case 1 -> 20 * 115;
+            case 2 -> 20 * 155;
+            case 3 -> 20 * 200;
+            default -> 20 * 240;
         };
-        long scaledInterval = Math.max(20 * 60L, (long) (baseInterval / StillHereConfig.pace().paceMultiplier));
+        long scaledInterval = Math.max(20 * 45L, (long) (baseInterval / StillHereConfig.pace().paceMultiplier));
         if (now - data.getLastEventTick() < scaledInterval) return;
 
         EventPool.Entry chosen = pickWeightedEvent(data, now);
         if (chosen != null) {
             EventRegistry.trigger(player, chosen.id());
-            // Mercy window: short 3-5 min early, gentler late
-            long mercy = (data.getPhase() <= 1) ? 20 * (180 + RNG.nextInt(120)) : 20 * (220 + RNG.nextInt(140));
+            // Shorter tense Mercy Windows early/mid so dread never fully settles
+            long mercy = (data.getPhase() <= 1) ? 20 * (120 + RNG.nextInt(90)) : 20 * (170 + RNG.nextInt(120));
             data.setMercyWindowTicks((long) (mercy / Math.max(0.5, StillHereConfig.pace().paceMultiplier)));
         }
     }

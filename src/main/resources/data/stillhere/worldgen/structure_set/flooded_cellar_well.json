@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:flooded_cellar_well",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100117,
+    "spacing": 26,
+    "separation": 9
+  }
+}

@@ -86,10 +86,23 @@ public abstract class AbstractStillHereEntity extends PathfinderMob implements G
 
     protected void onPlayerStruck(ServerPlayer player) {
         StillHereSavedData data = StillHereSavedData.get(player.server);
+        data.incrementEntityAttackCount();
         data.addGuilt(6.0, "swung at " + getType().getDescription().getString());
-        data.addTerror(10.0);
-        StillHereNetworking.sendViewport(player, "YOU CAN'T DELETE WHAT YOU LEFT BEHIND.", 0xFFD0D0, 0, 70, 2.5f);
-        player.level().playSound(null, player.blockPosition(), ModSounds.SFX_SNAP_BOOM.get(), SoundSource.HOSTILE, 0.9f, 0.8f);
+        data.addTerror(12.0);
+        StillHereNetworking.sendViewport(player, "YOU CAN'T DELETE WHAT YOU LEFT BEHIND.", 0xFFD0D0, 0, 70, 2.8f);
+        player.level().playSound(null, player.blockPosition(), ModSounds.SFX_SNAP_BOOM.get(), SoundSource.HOSTILE, 0.95f, 0.8f);
+        // Direct provoked attacks on BLANK_PLAYER or NULL_CHUNK can roll conditional lethality!
+        if (this instanceof BlankPlayerEntity || this instanceof NullChunkEntity) {
+            com.stillhere.core.LethalityEngine.resolveCatch(
+                    player,
+                    this instanceof BlankPlayerEntity
+                            ? com.stillhere.core.LethalityEngine.WORE_FACE
+                            : com.stillhere.core.LethalityEngine.LEFT_IN_DARK,
+                    true,
+                    false,
+                    "STOP SWINGING AT IT."
+            );
+        }
         StillHereNetworking.syncState(player, data);
         this.discard();
     }

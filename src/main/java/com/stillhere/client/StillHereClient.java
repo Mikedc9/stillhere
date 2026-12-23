@@ -111,6 +111,14 @@ public class StillHereClient {
             case "almost_home" -> ModSounds.TRACK_10_ALMOST_HOME.get();
             case "static_window" -> ModSounds.TRACK_11_STATIC_WINDOW.get();
             case "turn_off_the_lights" -> ModSounds.TRACK_12_TURN_OFF_THE_LIGHTS.get();
+            case "porch_dog" -> ModSounds.TRACK_13_PORCH_DOG.get();
+            case "under_the_floor" -> ModSounds.TRACK_14_UNDER_THE_FLOOR.get();
+            case "flat_sky" -> ModSounds.TRACK_15_FLAT_SKY.get();
+            case "cobble_rain" -> ModSounds.TRACK_16_COBBLE_RAIN.get();
+            case "someone_watched" -> ModSounds.TRACK_17_SOMEONE_WATCHED.get();
+            case "empty_street" -> ModSounds.TRACK_18_EMPTY_STREET.get();
+            case "last_heart" -> ModSounds.TRACK_19_LAST_HEART.get();
+            case "did_you_mean_to" -> ModSounds.TRACK_20_DID_YOU_MEAN_TO.get();
             default -> null;
         };
         if (se != null && mc.level != null) {
@@ -223,12 +231,35 @@ public class StillHereClient {
     public void onFogDensity(ViewportEvent.RenderFog event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        boolean inWhiteout = mc.level.dimension().location().getNamespace().equals(StillHereMod.MOD_ID);
-        if (inWhiteout) {
-            // Dense 14-18 block pure-white milky Beta fog
-            event.setNearPlaneDistance(3.0F);
-            event.setFarPlaneDistance(16.0F);
-            event.setCanceled(true);
+        String dimNs = mc.level.dimension().location().getNamespace();
+        String dimPath = mc.level.dimension().location().getPath();
+        if (StillHereMod.MOD_ID.equals(dimNs)) {
+            switch (dimPath) {
+                case "old_house" -> {
+                    // Thick warm-gray twilight dusk fog (~16-20 blocks visibility)
+                    event.setNearPlaneDistance(3.5F);
+                    event.setFarPlaneDistance(19.0F);
+                    event.setCanceled(true);
+                }
+                case "zero_light" -> {
+                    // Suffocating pitch-black subterranean maze fog
+                    event.setNearPlaneDistance(1.2F);
+                    event.setFarPlaneDistance(11.5F);
+                    event.setCanceled(true);
+                }
+                case "before_loaded" -> {
+                    // High-altitude milky-blue Alpha void fog
+                    event.setNearPlaneDistance(8.0F);
+                    event.setFarPlaneDistance(36.0F);
+                    event.setCanceled(true);
+                }
+                default -> {
+                    // Dense 14-18 block pure-white milky Beta fog (whiteout)
+                    event.setNearPlaneDistance(3.0F);
+                    event.setFarPlaneDistance(16.0F);
+                    event.setCanceled(true);
+                }
+            }
         } else if (ClientHorrorState.visualDurationTicks > 0 && ClientHorrorState.visualEffectId == 4) {
             // Event #39 Vanishing Horizon
             event.setNearPlaneDistance(6.0F);
@@ -246,11 +277,31 @@ public class StillHereClient {
     public void onFogColor(ViewportEvent.ComputeFogColor event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        boolean inWhiteout = mc.level.dimension().location().getNamespace().equals(StillHereMod.MOD_ID);
-        if (inWhiteout) {
-            event.setRed(0.96F);
-            event.setGreen(0.97F);
-            event.setBlue(0.96F);
+        String dimNs = mc.level.dimension().location().getNamespace();
+        String dimPath = mc.level.dimension().location().getPath();
+        if (StillHereMod.MOD_ID.equals(dimNs)) {
+            switch (dimPath) {
+                case "old_house" -> {
+                    event.setRed(0.57F);
+                    event.setGreen(0.55F);
+                    event.setBlue(0.53F);
+                }
+                case "zero_light" -> {
+                    event.setRed(0.02F);
+                    event.setGreen(0.02F);
+                    event.setBlue(0.03F);
+                }
+                case "before_loaded" -> {
+                    event.setRed(0.76F);
+                    event.setGreen(0.86F);
+                    event.setBlue(0.98F);
+                }
+                default -> {
+                    event.setRed(0.96F);
+                    event.setGreen(0.97F);
+                    event.setBlue(0.96F);
+                }
+            }
         } else if (ClientHorrorState.visualDurationTicks > 0 && ClientHorrorState.visualEffectId == 4) {
             // Warm cream #F3EFE4
             event.setRed(0.953F);

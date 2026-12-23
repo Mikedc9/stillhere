@@ -37,6 +37,14 @@ public final class StillHereConfig {
         public final ModConfigSpec.BooleanValue archiveFileOutput;
         public final ModConfigSpec.BooleanValue enableBetaWhiteout;
         public final ModConfigSpec.BooleanValue enableQuitInterception;
+        public final ModConfigSpec.BooleanValue allowLethalEvents;
+        public final ModConfigSpec.EnumValue<DeathInventoryMode> deathInventoryMode;
+
+        public enum DeathInventoryMode {
+            KEEP_INVENTORY,
+            GRAVE_CHEST,
+            VANILLA_DROP
+        }
 
         private Common(ModConfigSpec.Builder builder) {
             builder.comment("Archive Settings — pacing, safety guardrails, and accessibility options for stillhere.")
@@ -69,6 +77,18 @@ public final class StillHereConfig {
             enableQuitInterception = builder
                     .comment("Enables theatrical first-click Quit/Pause retention events. Second click ALWAYS exits cleanly.")
                     .define("enableQuitInterception", true);
+
+            allowLethalEvents = builder
+                    .comment("Allow Lethal Events (v1.1.0): Eligible catches roll a conditional 15-30%+ lethal strike with 20-minute Post-Death Mercy.",
+                            "When OFF, all horror damage is strictly capped at half a heart non-lethal.")
+                    .define("allowLethalEvents", true);
+
+            deathInventoryMode = builder
+                    .comment("Keep Inventory on Mod Death (v1.1.0):",
+                            "KEEP_INVENTORY: Keep all items when killed by a stillhere horror event (default)",
+                            "GRAVE_CHEST: Store items safely in a chest at your bed/spawn",
+                            "VANILLA_DROP: Standard hardcore vanilla item drops")
+                    .defineEnum("deathInventoryMode", DeathInventoryMode.KEEP_INVENTORY);
 
             builder.pop();
         }

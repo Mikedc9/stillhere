@@ -90,11 +90,24 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
                 StillHereNetworking.sendViewport(sp, "WHY DID YOU LEAVE US IN THE DARK", 0xFFFFFF, 0, 45, 7.0f);
                 StillHereNetworking.syncStateWithTransient(sp, data, 60, 2, 1.0f, 35, false, 0, 0, 0, false);
             }
-            // Hitbox touch -> thunderous static clap -> non-lethal snap-back to Overworld!
+            // Hitbox touch -> thunderous static clap -> conditional lethality if provoked/ran, else snap-back!
             if (dist < 2.2 || chaseTimer > 210) {
                 setAnimState(STATE_GRAB);
                 sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_SNAP_BOOM.get(), SoundSource.HOSTILE, 1.2f, 0.7f);
-                SliceHooks.whiteoutHandler.apply(sp, false);
+                boolean ranOrProvoked = sp.isSprinting() || data.getEntityAttackCount() > 0;
+                boolean killed = false;
+                if (ranOrProvoked) {
+                    killed = com.stillhere.core.LethalityEngine.resolveCatch(
+                            sp,
+                            com.stillhere.core.LethalityEngine.WORE_FACE,
+                            data.getEntityAttackCount() > 0,
+                            sp.isSprinting(),
+                            "YOU RAN WHEN IT TOLD YOU TO STAY."
+                    );
+                }
+                if (!killed) {
+                    SliceHooks.whiteoutHandler.apply(sp, false);
+                }
                 this.discard();
             }
         }

@@ -4,11 +4,15 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.stillhere.audio.SoundDirector;
+import com.stillhere.core.LethalityEngine;
 import com.stillhere.core.SliceHooks;
 import com.stillhere.core.StillHereConfig;
 import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.StillHereSavedData;
 import com.stillhere.memory.ArchiveSandbox;
+import com.stillhere.world.DimensionEventController;
+import com.stillhere.world.WhiteoutController;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -29,7 +33,19 @@ public final class StillHereCommands {
     );
     private static final List<String> STRUCTURE_NAMES = List.of(
             "house_loop", "shallow_basin", "hallway_09", "descent_spiral", "basement_cutout",
-            "quiet_grid", "drain_room", "half_crossing", "dock_00"
+            "quiet_grid", "drain_room", "half_crossing", "dock_00",
+            "old_cobble_tower", "abandoned_minecart_line", "empty_classroom", "floating_dirt_hut",
+            "empty_sandstone_hall", "one_street_town", "overgrown_greenhouse", "flooded_cellar_well"
+    );
+    private static final List<String> TELEPORT_NAMES = List.of(
+            "whiteout", "old_house", "zero_light", "before_loaded", "exit"
+    );
+    private static final List<String> TRACK_NAMES = List.of(
+            "left_on_read", "july_porch", "cedarline_air", "tape_04_sunday",
+            "shallow_echo", "hallway_hum", "nobody_else", "still_smelting",
+            "memory_leak", "almost_home", "static_window", "turn_off_the_lights",
+            "porch_dog", "under_the_floor", "flat_sky", "cobble_rain",
+            "someone_watched", "empty_street", "last_heart", "did_you_mean_to"
     );
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -39,15 +55,23 @@ public final class StillHereCommands {
                 // /stillhere status
                 .then(Commands.literal("status").executes(ctx -> {
                     StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
+                    long mercyRem = LethalityEngine.getRemainingMercySeconds(ctx.getSource().getLevel(), d);
+                    String lethalMode = switch (d.getLethalOverrideMode()) {
+                        case 1 -> "FORCED";
+                        case -1 -> "OFF (override)";
+                        default -> StillHereConfig.COMMON.allowLethalEvents.get() ? "ON" : "OFF (config)";
+                    };
                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "[stillhere] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
+                            "[stillhere v1.1.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
                             "Meters -> Terror: %.1f | Ache: %.1f | Guilt: %.1f | Cling: %.1f | Corruption: %.1f%%%n" +
-                            "Events fired: %d | Whiteouts: %d | Pauses: %d | Quits: %d | MercyTicks: %d",
+                            "Events fired: %d/118 | Whiteouts: %d | Pauses: %d | Quits: %d | MercyTicks: %d%n" +
+                            "Lethality: %s | InvMode: %s | Post-Death Mercy remaining: %ds",
                             d.getPhase(), d.getCorruptionStage(), d.getClingBand().name(),
                             StillHereConfig.pace().name(), d.getClosureMode().name(),
                             d.getTerror(), d.getAche(), d.getGuilt(), d.getCling(), d.getCorruption(),
                             d.getTriggeredEventCount(), d.getWhiteoutCount(), d.getPauseCount(),
-                            d.getQuitAttempts(), d.getMercyWindowTicks()
+                            d.getQuitAttempts(), d.getMercyWindowTicks(),
+                            lethalMode, StillHereConfig.COMMON.deathInventoryMode.get().name(), mercyRem
                     )), false);
                     return 1;
                 }))
@@ -103,21 +127,87 @@ public final class StillHereCommands {
                                     return 1;
                                 })))
 
-                // /stillhere event <1-100>
+                // /stillhere event <1-118>
                 .then(Commands.literal("event")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 100))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 118))
+                                .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
+
+                // /stillhere force <1-118> (alias for event)
+                .then(Commands.literal("force")
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 118))
+                                .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
+
+                // /stillhere teleport <whiteout|old_house|zero_light|before_loaded|exit>
+                .then(Commands.literal("teleport")
+                        .then(Commands.argument("dest", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(TELEPORT_NAMES, b))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    int id = IntegerArgumentType.getInteger(ctx, "id");
-                                    boolean ok = SliceHooks.eventTrigger.trigger(player, id);
+                                    String dest = StringArgumentType.getString(ctx, "dest").toLowerCase();
+                                    boolean ok = switch (dest) {
+                                        case "whiteout" -> WhiteoutController.enterWhiteout(player);
+                                        case "old_house" -> DimensionEventController.enterOldHouse(player);
+                                        case "zero_light" -> DimensionEventController.enterZeroLight(player);
+                                        case "before_loaded" -> DimensionEventController.enterBeforeLoaded(player);
+                                        case "exit" -> DimensionEventController.returnToOrigin(player, false);
+                                        default -> false;
+                                    };
                                     if (ok) {
-                                        ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Triggered Event #" + id), true);
+                                        ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Teleported -> " + dest), true);
                                         return 1;
-                                    } else {
-                                        ctx.getSource().sendFailure(Component.literal("[stillhere] Event #" + id + " failed or is not registered yet."));
+                                    }
+                                    ctx.getSource().sendFailure(Component.literal("[stillhere] Unknown/unavailable teleport target: " + dest));
+                                    return 0;
+                                })))
+
+                // /stillhere music <track>
+                .then(Commands.literal("music")
+                        .then(Commands.argument("track", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(TRACK_NAMES, b))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String track = StringArgumentType.getString(ctx, "track").toLowerCase();
+                                    if (!TRACK_NAMES.contains(track)) {
+                                        ctx.getSource().sendFailure(Component.literal("[stillhere] Unknown track: " + track));
                                         return 0;
                                     }
+                                    SoundDirector.playTrack(player, track);
+                                    ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Playing track: " + track), true);
+                                    return 1;
                                 })))
+
+                // /stillhere lethal <force|status|off|normal>
+                .then(Commands.literal("lethal")
+                        .then(Commands.literal("force").executes(ctx -> {
+                            StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
+                            d.setLethalOverrideMode(1);
+                            ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Lethal mode -> FORCE (next eligible catch kills unconditionally)"), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("off").executes(ctx -> {
+                            StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
+                            d.setLethalOverrideMode(-1);
+                            ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Lethal mode -> OFF (all damage strictly non-lethal)"), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("normal").executes(ctx -> {
+                            StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
+                            d.setLethalOverrideMode(0);
+                            ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Lethal mode -> NORMAL (conditional 15-30%+ roll + 20m mercy)"), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("status").executes(ctx -> {
+                            StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
+                            long rem = LethalityEngine.getRemainingMercySeconds(ctx.getSource().getLevel(), d);
+                            String mode = d.getLethalOverrideMode() == 1 ? "FORCE" : (d.getLethalOverrideMode() == -1 ? "OFF" : "NORMAL");
+                            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                                    "[stillhere] Lethal Config: %s | Override: %s | InvMode: %s | Post-Death Mercy: %ds (%dm %ds) | EntityAttacks: %d",
+                                    StillHereConfig.COMMON.allowLethalEvents.get(), mode,
+                                    StillHereConfig.COMMON.deathInventoryMode.get().name(),
+                                    rem, rem / 60, rem % 60, d.getEntityAttackCount()
+                            )), false);
+                            return 1;
+                        })))
 
                 // /stillhere spawn <entity>
                 .then(Commands.literal("spawn")
@@ -223,6 +313,18 @@ public final class StillHereCommands {
                     return 1;
                 }))
         );
+    }
+
+    private static int runEvent(CommandSourceStack src, int id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = src.getPlayerOrException();
+        boolean ok = SliceHooks.eventTrigger.trigger(player, id);
+        if (ok) {
+            src.sendSuccess(() -> Component.literal("[stillhere] Triggered Event #" + id), true);
+            return 1;
+        } else {
+            src.sendFailure(Component.literal("[stillhere] Event #" + id + " failed or is not registered yet."));
+            return 0;
+        }
     }
 
     private static void syncAll(CommandSourceStack src, StillHereSavedData d) {

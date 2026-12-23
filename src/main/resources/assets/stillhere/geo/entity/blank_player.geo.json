@@ -1,558 +1,93 @@
 {
-  "format_version": "1.12.0",
-  "minecraft:geometry": [
-    {
-      "description": {
-        "identifier": "geometry.blank_player",
-        "texture_width": 64,
-        "texture_height": 64,
-        "visible_bounds_width": 3,
-        "visible_bounds_height": 4,
-        "visible_bounds_offset": [
-          0,
-          1.5,
-          0
-        ]
-      },
-      "bones": [
-        {
-          "name": "root",
-          "pivot": [
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "name": "torso",
-          "pivot": [
-            0,
-            12,
-            0
-          ],
-          "parent": "root",
-          "cubes": [
-            {
-              "origin": [
-                -4,
-                12,
-                -2
-              ],
-              "size": [
-                8,
-                12,
-                4
-              ],
-              "uv": {
-                "north": {
-                  "uv": [
-                    4,
-                    4
-                  ],
-                  "uv_size": [
-                    8,
-                    12
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    0,
-                    4
-                  ],
-                  "uv_size": [
-                    4,
-                    12
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    16,
-                    4
-                  ],
-                  "uv_size": [
-                    8,
-                    12
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    12,
-                    4
-                  ],
-                  "uv_size": [
-                    4,
-                    12
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    12,
-                    4
-                  ],
-                  "uv_size": [
-                    -8,
-                    -4
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    20,
-                    0
-                  ],
-                  "uv_size": [
-                    -8,
-                    4
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "head",
-          "pivot": [
-            0,
-            24,
-            0
-          ],
-          "parent": "torso",
-          "cubes": [
-            {
-              "origin": [
-                -4,
-                24,
-                -4
-              ],
-              "size": [
-                8,
-                8,
-                8
-              ],
-              "uv": [
-                25,
-                0
-              ]
-            }
-          ]
-        },
-        {
-          "name": "glitch_plane_1",
-          "pivot": [
-            0,
-            28,
-            0
-          ],
-          "parent": "head",
-          "cubes": [
-            {
-              "origin": [
-                -7,
-                29,
-                -4.5
-              ],
-              "size": [
-                11,
-                1,
-                0.4
-              ],
-              "uv": {
-                "north": {
-                  "uv": [
-                    0,
-                    48
-                  ],
-                  "uv_size": [
-                    11,
-                    1
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    22,
-                    48
-                  ],
-                  "uv_size": [
-                    1,
-                    1
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    11,
-                    48
-                  ],
-                  "uv_size": [
-                    11,
-                    1
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    23,
-                    48
-                  ],
-                  "uv_size": [
-                    1,
-                    1
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    24,
-                    48
-                  ],
-                  "uv_size": [
-                    11,
-                    1
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    35,
-                    48
-                  ],
-                  "uv_size": [
-                    11,
-                    1
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "glitch_plane_2",
-          "pivot": [
-            0,
-            20,
-            0
-          ],
-          "parent": "torso",
-          "cubes": [
-            {
-              "origin": [
-                -4,
-                19.9,
-                -2.5
-              ],
-              "size": [
-                12,
-                1.2,
-                0.4
-              ],
-              "uv": {
-                "north": {
-                  "uv": [
-                    0,
-                    45
-                  ],
-                  "uv_size": [
-                    12,
-                    2
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    24,
-                    45
-                  ],
-                  "uv_size": [
-                    1,
-                    2
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    12,
-                    45
-                  ],
-                  "uv_size": [
-                    12,
-                    2
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    25,
-                    45
-                  ],
-                  "uv_size": [
-                    1,
-                    2
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    26,
-                    45
-                  ],
-                  "uv_size": [
-                    12,
-                    1
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    38,
-                    45
-                  ],
-                  "uv_size": [
-                    12,
-                    1
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "glitch_plane_3",
-          "pivot": [
-            0,
-            14,
-            0
-          ],
-          "parent": "torso",
-          "cubes": [
-            {
-              "origin": [
-                -7.5,
-                14,
-                2.1
-              ],
-              "size": [
-                10,
-                1,
-                0.4
-              ],
-              "uv": {
-                "north": {
-                  "uv": [
-                    0,
-                    50
-                  ],
-                  "uv_size": [
-                    10,
-                    1
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    20,
-                    50
-                  ],
-                  "uv_size": [
-                    1,
-                    1
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    10,
-                    50
-                  ],
-                  "uv_size": [
-                    10,
-                    1
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    21,
-                    50
-                  ],
-                  "uv_size": [
-                    1,
-                    1
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    22,
-                    50
-                  ],
-                  "uv_size": [
-                    10,
-                    1
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    32,
-                    50
-                  ],
-                  "uv_size": [
-                    10,
-                    1
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "right_arm",
-          "pivot": [
-            -5,
-            22,
-            0
-          ],
-          "parent": "torso",
-          "cubes": [
-            {
-              "origin": [
-                -8,
-                16,
-                -2
-              ],
-              "size": [
-                4,
-                6,
-                4
-              ],
-              "uv": [
-                34,
-                17
-              ]
-            }
-          ]
-        },
-        {
-          "name": "right_forearm",
-          "pivot": [
-            -5,
-            16,
-            0
-          ],
-          "parent": "right_arm",
-          "cubes": [
-            {
-              "origin": [
-                -8,
-                10,
-                -2
-              ],
-              "size": [
-                4,
-                6,
-                4
-              ],
-              "uv": [
-                0,
-                34
-              ]
-            }
-          ]
-        },
-        {
-          "name": "left_arm",
-          "pivot": [
-            5,
-            22,
-            0
-          ],
-          "parent": "torso",
-          "cubes": [
-            {
-              "origin": [
-                4,
-                16,
-                -2
-              ],
-              "size": [
-                4,
-                6,
-                4
-              ],
-              "uv": [
-                17,
-                34
-              ]
-            }
-          ]
-        },
-        {
-          "name": "left_forearm",
-          "pivot": [
-            5,
-            16,
-            0
-          ],
-          "parent": "left_arm",
-          "cubes": [
-            {
-              "origin": [
-                4,
-                10,
-                -2
-              ],
-              "size": [
-                4,
-                6,
-                4
-              ],
-              "uv": [
-                34,
-                34
-              ]
-            }
-          ]
-        },
-        {
-          "name": "right_leg",
-          "pivot": [
-            -2,
-            12,
-            0
-          ],
-          "parent": "root",
-          "cubes": [
-            {
-              "origin": [
-                -4,
-                0,
-                -2
-              ],
-              "size": [
-                4,
-                12,
-                4
-              ],
-              "uv": [
-                0,
-                17
-              ]
-            }
-          ]
-        },
-        {
-          "name": "left_leg",
-          "pivot": [
-            2,
-            12,
-            0
-          ],
-          "parent": "root",
-          "cubes": [
-            {
-              "origin": [
-                0,
-                0,
-                -2
-              ],
-              "size": [
-                4,
-                12,
-                4
-              ],
-              "uv": [
-                17,
-                17
-              ]
-            }
-          ]
-        }
-      ]
-    }
-  ]
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.blank_player",
+				"texture_width": 64,
+				"texture_height": 32,
+				"visible_bounds_width": 2,
+				"visible_bounds_height": 3.5,
+				"visible_bounds_offset": [0, 1.25, 0]
+			},
+			"bones": [
+				{
+					"name": "root",
+					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "torso",
+					"parent": "root",
+					"pivot": [0, 12, 0],
+					"cubes": [
+						{"origin": [-4, 12, -2], "size": [8, 12, 4], "uv": [16, 16]}
+					]
+				},
+				{
+					"name": "head",
+					"parent": "torso",
+					"pivot": [0, 24, 0],
+					"cubes": [
+						{"origin": [-4, 24, -4], "size": [8, 8, 8], "uv": [0, 0]}
+					]
+				},
+				{
+					"name": "glitch_plane_1",
+					"parent": "head",
+					"pivot": [0, 28, 0],
+					"cubes": [
+						{"origin": [-4.5, 29, -4.15], "size": [9, 0.7, 0.15], "uv": [32, 0]}
+					]
+				},
+				{
+					"name": "glitch_plane_2",
+					"parent": "torso",
+					"pivot": [0, 20, 0],
+					"cubes": [
+						{"origin": [-4.2, 19.5, -2.15], "size": [8.4, 0.7, 0.15], "uv": [32, 2]}
+					]
+				},
+				{
+					"name": "glitch_plane_3",
+					"parent": "torso",
+					"pivot": [0, 14, 0],
+					"cubes": [
+						{"origin": [-4.2, 14.5, 2.05], "size": [8.4, 0.7, 0.15], "uv": [32, 4]}
+					]
+				},
+				{
+					"name": "right_arm",
+					"parent": "torso",
+					"pivot": [5, 22, 0],
+					"cubes": [
+						{"origin": [4, 12, -2], "size": [4, 12, 4], "uv": [40, 16]}
+					]
+				},
+				{
+					"name": "left_arm",
+					"parent": "torso",
+					"pivot": [-5, 22, 0],
+					"cubes": [
+						{"origin": [-8, 12, -2], "size": [4, 12, 4], "uv": [40, 16], "mirror": true}
+					]
+				},
+				{
+					"name": "right_leg",
+					"parent": "root",
+					"pivot": [2, 12, 0],
+					"cubes": [
+						{"origin": [0, 0, -2], "size": [4, 12, 4], "uv": [0, 16]}
+					]
+				},
+				{
+					"name": "left_leg",
+					"parent": "root",
+					"pivot": [-2, 12, 0],
+					"cubes": [
+						{"origin": [-4, 0, -2], "size": [4, 12, 4], "uv": [0, 16], "mirror": true}
+					]
+				}
+			]
+		}
+	]
 }

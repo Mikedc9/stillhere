@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:shallow_basin",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100102,
+    "spacing": 34,
+    "separation": 12
+  }
+}

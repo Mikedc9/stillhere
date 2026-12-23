@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "stillhere:abandoned_minecart_line",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4100111,
+    "spacing": 24,
+    "separation": 9
+  }
+}
