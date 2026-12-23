@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "stillhere:keepsake_for_you"
+    },
+    "title": {
+      "translate": "advancement.stillhere.phase_five_closure.title"
+    },
+    "description": {
+      "translate": "advancement.stillhere.phase_five_closure.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "stillhere:unloaded_dock"
+}

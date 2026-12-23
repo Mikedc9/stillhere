@@ -643,6 +643,7 @@ public final class EventRegistry {
         reg(53, "Day 1 Dusk — Welcome Back", EventPool.SIGNATURE_HOOK, 0, 1, true, 999999, (p, d) -> {
             ServerLevel sl = p.serverLevel();
             d.setEvent53Fired(true);
+            com.stillhere.core.AdvancementHelper.grant(p, "survive_night_one");
             SoundDirector.triggerDeadAir(p, 80);
             BlockPos ahead = aheadPos(p, 6);
             sl.setBlock(ahead, Blocks.COBBLESTONE_STAIRS.defaultBlockState(), 3);
@@ -664,6 +665,7 @@ public final class EventRegistry {
         reg(54, "The Second Knock", EventPool.SIGNATURE_HOOK, 0, 2, true, 999999, (p, d) -> {
             ServerLevel sl = p.serverLevel();
             d.setEvent54Fired(true);
+            com.stillhere.core.AdvancementHelper.grant(p, "heard_the_knock");
             SoundDirector.playSfx(p, ModSounds.SFX_WOOD_KNOCK.get(), 1.1f, 0.95f);
             p.sendSystemMessage(Component.literal("<old_friend> hey open up it's getting dark").withStyle(ChatFormatting.AQUA));
             BlockPos step = aheadPos(p, 4);
@@ -1203,6 +1205,8 @@ public final class EventRegistry {
                 WorldSignHelper.placeSign(sl, b.south(), 0, "For You", "(Took A", "Long Time)", "");
             }
             sl.setWeatherParameters(0, 20 * 120, true, false);
+            ItemStack gift = new ItemStack(com.stillhere.core.ModItems.KEEPSAKE_FOR_YOU.get());
+            if (!p.getInventory().add(gift)) p.drop(gift, false);
             SoundDirector.playSfx(p, ModSounds.SFX_WARM_CHIME.get(), 0.55f, 0.85f);
             StillHereNetworking.sendViewport(p, "I stayed up making that while you were gone.", 0xE6E0DC, 0, 125, 0.0f);
             d.addAche(10.0);

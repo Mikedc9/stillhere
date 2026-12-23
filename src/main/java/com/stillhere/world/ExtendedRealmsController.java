@@ -103,6 +103,7 @@ public final class ExtendedRealmsController {
         DimensionEventController.saveReturnAnchorIfNeeded(player, data);
         data.setActiveTeleportKind(kind);
         data.visitRealm(kind);
+        com.stillhere.core.AdvancementHelper.checkRealmMilestones(player, data);
         DimensionTransition tr = new DimensionTransition(dim, new Vec3(x, y, z), Vec3.ZERO, yaw, pitch, DimensionTransition.DO_NOTHING);
         ServerPlayer moved = (ServerPlayer) player.changeDimension(tr);
         return moved != null ? moved : player;
@@ -868,8 +869,7 @@ public final class ExtendedRealmsController {
             }
         }
         if (s.peacefulTicks >= 180) {
-            ItemStack plank = new ItemStack(Items.OAK_PLANKS);
-            plank.set(DataComponents.CUSTOM_NAME, Component.literal("Unfinished Plank"));
+            ItemStack plank = new ItemStack(com.stillhere.core.ModItems.KEEPSAKE_UNFINISHED_PLANK.get());
             completeMemoryRealm(p, d, -8.0, -4.0, 20L * 60L * 5L, plank, "you kept the afternoon warm a little longer.");
         }
     }
@@ -904,8 +904,7 @@ public final class ExtendedRealmsController {
             StillHereNetworking.sendViewport(p, "\"it always felt bigger before everything got packed.\"", 0xFFEAD0, 0, 110, 0.0f);
         }
         if (s.peacefulTicks >= 190) {
-            ItemStack keepsake = new ItemStack(Items.POPPY);
-            keepsake.set(DataComponents.CUSTOM_NAME, Component.literal("Left Behind"));
+            ItemStack keepsake = new ItemStack(com.stillhere.core.ModItems.KEEPSAKE_LEFT_BEHIND.get());
             completeMemoryRealm(p, d, -8.0, -4.0, 20L * 60L * 5L, keepsake, "sunlight still warms the empty floorboards.");
         }
     }

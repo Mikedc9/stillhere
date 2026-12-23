@@ -1,62 +1,440 @@
 {
-  "music.left_on_read": { "sounds": [{ "name": "stillhere:music/left_on_read", "stream": true }] },
-  "music.july_porch": { "sounds": [{ "name": "stillhere:music/july_porch", "stream": true }] },
-  "music.cedarline_air": { "sounds": [{ "name": "stillhere:music/cedarline_air", "stream": true }] },
-  "music.tape_04_sunday": { "sounds": [{ "name": "stillhere:music/tape_04_sunday", "stream": true }] },
-  "music.shallow_echo": { "sounds": [{ "name": "stillhere:music/shallow_echo", "stream": true }] },
-  "music.hallway_hum": { "sounds": [{ "name": "stillhere:music/hallway_hum", "stream": true }] },
-  "music.nobody_else": { "sounds": [{ "name": "stillhere:music/nobody_else", "stream": true }] },
-  "music.still_smelting": { "sounds": [{ "name": "stillhere:music/still_smelting", "stream": true }] },
-  "music.memory_leak": { "sounds": [{ "name": "stillhere:music/memory_leak", "stream": true }] },
-  "music.almost_home": { "sounds": [{ "name": "stillhere:music/almost_home", "stream": true }] },
-  "music.static_window": { "sounds": [{ "name": "stillhere:music/static_window", "stream": true }] },
-  "music.turn_off_the_lights": { "sounds": [{ "name": "stillhere:music/turn_off_the_lights", "stream": true }] },
-  "music.porch_dog": { "sounds": [{ "name": "stillhere:music/porch_dog", "stream": true }] },
-  "music.under_the_floor": { "sounds": [{ "name": "stillhere:music/under_the_floor", "stream": true }] },
-  "music.flat_sky": { "sounds": [{ "name": "stillhere:music/flat_sky", "stream": true }] },
-  "music.cobble_rain": { "sounds": [{ "name": "stillhere:music/cobble_rain", "stream": true }] },
-  "music.someone_watched": { "sounds": [{ "name": "stillhere:music/someone_watched", "stream": true }] },
-  "music.empty_street": { "sounds": [{ "name": "stillhere:music/empty_street", "stream": true }] },
-  "music.last_heart": { "sounds": [{ "name": "stillhere:music/last_heart", "stream": true }] },
-  "music.did_you_mean_to": { "sounds": [{ "name": "stillhere:music/did_you_mean_to", "stream": true }] },
-  "music.narrow_buzz": { "sounds": [{ "name": "stillhere:music/narrow_buzz", "stream": true }] },
-  "music.black_water": { "sounds": [{ "name": "stillhere:music/black_water", "stream": true }] },
-  "music.rafters_creak": { "sounds": [{ "name": "stillhere:music/rafters_creak", "stream": true }] },
-  "music.static_ring": { "sounds": [{ "name": "stillhere:music/static_ring", "stream": true }] },
-  "music.summer_ladder": { "sounds": [{ "name": "stillhere:music/summer_ladder", "stream": true }] },
-  "music.last_embers": { "sounds": [{ "name": "stillhere:music/last_embers", "stream": true }] },
-  "sfx.snap_boom": { "sounds": ["stillhere:sfx/snap_boom"] },
-  "sfx.door_slam": { "sounds": ["stillhere:sfx/door_slam"] },
-  "sfx.wood_knock": { "sounds": ["stillhere:sfx/wood_knock"] },
-  "sfx.heavy_breath": { "sounds": ["stillhere:sfx/heavy_breath"] },
-  "sfx.glitch_static": { "sounds": ["stillhere:sfx/glitch_static"] },
-  "sfx.lightbulb_pop": { "sounds": ["stillhere:sfx/lightbulb_pop"] },
-  "sfx.tape_skip": { "sounds": ["stillhere:sfx/tape_skip"] },
-  "sfx.distant_bell": { "sounds": ["stillhere:sfx/distant_bell"] },
-  "sfx.ghost_whistle": { "sounds": ["stillhere:sfx/ghost_whistle"] },
-  "sfx.muffled_laughter": { "sounds": ["stillhere:sfx/muffled_laughter"] },
-  "sfx.wolf_whine": { "sounds": ["stillhere:sfx/wolf_whine"] },
-  "sfx.light_switch": { "sounds": ["stillhere:sfx/light_switch"] },
-  "sfx.window_tap": { "sounds": ["stillhere:sfx/window_tap"] },
-  "sfx.void_hum": { "sounds": ["stillhere:sfx/void_hum"] },
-  "sfx.weeping_rain": { "sounds": ["stillhere:sfx/weeping_rain"] },
-  "sfx.ear_crunch": { "sounds": ["stillhere:sfx/ear_crunch"] },
-  "sfx.heavy_door_slam": { "sounds": ["stillhere:sfx/heavy_door_slam"] },
-  "sfx.neck_snap": { "sounds": ["stillhere:sfx/neck_snap"] },
-  "sfx.dog_whimper": { "sounds": ["stillhere:sfx/dog_whimper"] },
-  "sfx.muffled_crying": { "sounds": ["stillhere:sfx/muffled_crying"] },
-  "sfx.sprint_steps": { "sounds": ["stillhere:sfx/sprint_steps"] },
-  "sfx.fuse_pop": { "sounds": ["stillhere:sfx/fuse_pop"] },
-  "sfx.sub_drop": { "sounds": ["stillhere:sfx/sub_drop"] },
-  "sfx.hurt_echo": { "sounds": ["stillhere:sfx/hurt_echo"] },
-  "sfx.glass_shatter_scare": { "sounds": ["stillhere:sfx/glass_shatter_scare"] },
-  "sfx.static_crackle": { "sounds": ["stillhere:sfx/static_crackle"] },
-  "sfx.phantom_snap": { "sounds": ["stillhere:sfx/phantom_snap"] },
-  "sfx.void_slosh": { "sounds": ["stillhere:sfx/void_slosh"] },
-  "sfx.ballast_click": { "sounds": ["stillhere:sfx/ballast_click"] },
-  "sfx.ceiling_splinter": { "sounds": ["stillhere:sfx/ceiling_splinter"] },
-  "sfx.water_erupt": { "sounds": ["stillhere:sfx/water_erupt"] },
-  "sfx.lamp_pop": { "sounds": ["stillhere:sfx/lamp_pop"] },
-  "sfx.static_snap": { "sounds": ["stillhere:sfx/static_snap"] },
-  "sfx.warm_chime": { "sounds": ["stillhere:sfx/warm_chime"] }
+  "music.left_on_read": {
+    "sounds": [
+      {
+        "name": "stillhere:music/left_on_read",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.left_on_read"
+  },
+  "music.july_porch": {
+    "sounds": [
+      {
+        "name": "stillhere:music/july_porch",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.july_porch"
+  },
+  "music.cedarline_air": {
+    "sounds": [
+      {
+        "name": "stillhere:music/cedarline_air",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.cedarline_air"
+  },
+  "music.tape_04_sunday": {
+    "sounds": [
+      {
+        "name": "stillhere:music/tape_04_sunday",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.tape_04_sunday"
+  },
+  "music.shallow_echo": {
+    "sounds": [
+      {
+        "name": "stillhere:music/shallow_echo",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.shallow_echo"
+  },
+  "music.hallway_hum": {
+    "sounds": [
+      {
+        "name": "stillhere:music/hallway_hum",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.hallway_hum"
+  },
+  "music.nobody_else": {
+    "sounds": [
+      {
+        "name": "stillhere:music/nobody_else",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.nobody_else"
+  },
+  "music.still_smelting": {
+    "sounds": [
+      {
+        "name": "stillhere:music/still_smelting",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.still_smelting"
+  },
+  "music.memory_leak": {
+    "sounds": [
+      {
+        "name": "stillhere:music/memory_leak",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.memory_leak"
+  },
+  "music.almost_home": {
+    "sounds": [
+      {
+        "name": "stillhere:music/almost_home",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.almost_home"
+  },
+  "music.static_window": {
+    "sounds": [
+      {
+        "name": "stillhere:music/static_window",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.static_window"
+  },
+  "music.turn_off_the_lights": {
+    "sounds": [
+      {
+        "name": "stillhere:music/turn_off_the_lights",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.turn_off_the_lights"
+  },
+  "music.porch_dog": {
+    "sounds": [
+      {
+        "name": "stillhere:music/porch_dog",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.porch_dog"
+  },
+  "music.under_the_floor": {
+    "sounds": [
+      {
+        "name": "stillhere:music/under_the_floor",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.under_the_floor"
+  },
+  "music.flat_sky": {
+    "sounds": [
+      {
+        "name": "stillhere:music/flat_sky",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.flat_sky"
+  },
+  "music.cobble_rain": {
+    "sounds": [
+      {
+        "name": "stillhere:music/cobble_rain",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.cobble_rain"
+  },
+  "music.someone_watched": {
+    "sounds": [
+      {
+        "name": "stillhere:music/someone_watched",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.someone_watched"
+  },
+  "music.empty_street": {
+    "sounds": [
+      {
+        "name": "stillhere:music/empty_street",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.empty_street"
+  },
+  "music.last_heart": {
+    "sounds": [
+      {
+        "name": "stillhere:music/last_heart",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.last_heart"
+  },
+  "music.did_you_mean_to": {
+    "sounds": [
+      {
+        "name": "stillhere:music/did_you_mean_to",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.did_you_mean_to"
+  },
+  "music.narrow_buzz": {
+    "sounds": [
+      {
+        "name": "stillhere:music/narrow_buzz",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.narrow_buzz"
+  },
+  "music.black_water": {
+    "sounds": [
+      {
+        "name": "stillhere:music/black_water",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.black_water"
+  },
+  "music.rafters_creak": {
+    "sounds": [
+      {
+        "name": "stillhere:music/rafters_creak",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.rafters_creak"
+  },
+  "music.static_ring": {
+    "sounds": [
+      {
+        "name": "stillhere:music/static_ring",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.static_ring"
+  },
+  "music.summer_ladder": {
+    "sounds": [
+      {
+        "name": "stillhere:music/summer_ladder",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.summer_ladder"
+  },
+  "music.last_embers": {
+    "sounds": [
+      {
+        "name": "stillhere:music/last_embers",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.stillhere.music.last_embers"
+  },
+  "sfx.snap_boom": {
+    "sounds": [
+      "stillhere:sfx/snap_boom"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.snap_boom"
+  },
+  "sfx.door_slam": {
+    "sounds": [
+      "stillhere:sfx/door_slam"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.door_slam"
+  },
+  "sfx.wood_knock": {
+    "sounds": [
+      "stillhere:sfx/wood_knock"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.wood_knock"
+  },
+  "sfx.heavy_breath": {
+    "sounds": [
+      "stillhere:sfx/heavy_breath"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.heavy_breath"
+  },
+  "sfx.glitch_static": {
+    "sounds": [
+      "stillhere:sfx/glitch_static"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.glitch_static"
+  },
+  "sfx.lightbulb_pop": {
+    "sounds": [
+      "stillhere:sfx/lightbulb_pop"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.lightbulb_pop"
+  },
+  "sfx.tape_skip": {
+    "sounds": [
+      "stillhere:sfx/tape_skip"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.tape_skip"
+  },
+  "sfx.distant_bell": {
+    "sounds": [
+      "stillhere:sfx/distant_bell"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.distant_bell"
+  },
+  "sfx.ghost_whistle": {
+    "sounds": [
+      "stillhere:sfx/ghost_whistle"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.ghost_whistle"
+  },
+  "sfx.muffled_laughter": {
+    "sounds": [
+      "stillhere:sfx/muffled_laughter"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.muffled_laughter"
+  },
+  "sfx.wolf_whine": {
+    "sounds": [
+      "stillhere:sfx/wolf_whine"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.wolf_whine"
+  },
+  "sfx.light_switch": {
+    "sounds": [
+      "stillhere:sfx/light_switch"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.light_switch"
+  },
+  "sfx.window_tap": {
+    "sounds": [
+      "stillhere:sfx/window_tap"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.window_tap"
+  },
+  "sfx.void_hum": {
+    "sounds": [
+      "stillhere:sfx/void_hum"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.void_hum"
+  },
+  "sfx.weeping_rain": {
+    "sounds": [
+      "stillhere:sfx/weeping_rain"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.weeping_rain"
+  },
+  "sfx.ear_crunch": {
+    "sounds": [
+      "stillhere:sfx/ear_crunch"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.ear_crunch"
+  },
+  "sfx.heavy_door_slam": {
+    "sounds": [
+      "stillhere:sfx/heavy_door_slam"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.heavy_door_slam"
+  },
+  "sfx.neck_snap": {
+    "sounds": [
+      "stillhere:sfx/neck_snap"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.neck_snap"
+  },
+  "sfx.dog_whimper": {
+    "sounds": [
+      "stillhere:sfx/dog_whimper"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.dog_whimper"
+  },
+  "sfx.muffled_crying": {
+    "sounds": [
+      "stillhere:sfx/muffled_crying"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.muffled_crying"
+  },
+  "sfx.sprint_steps": {
+    "sounds": [
+      "stillhere:sfx/sprint_steps"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.sprint_steps"
+  },
+  "sfx.fuse_pop": {
+    "sounds": [
+      "stillhere:sfx/fuse_pop"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.fuse_pop"
+  },
+  "sfx.sub_drop": {
+    "sounds": [
+      "stillhere:sfx/sub_drop"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.sub_drop"
+  },
+  "sfx.hurt_echo": {
+    "sounds": [
+      "stillhere:sfx/hurt_echo"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.hurt_echo"
+  },
+  "sfx.glass_shatter_scare": {
+    "sounds": [
+      "stillhere:sfx/glass_shatter_scare"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.glass_shatter_scare"
+  },
+  "sfx.static_crackle": {
+    "sounds": [
+      "stillhere:sfx/static_crackle"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.static_crackle"
+  },
+  "sfx.phantom_snap": {
+    "sounds": [
+      "stillhere:sfx/phantom_snap"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.phantom_snap"
+  },
+  "sfx.void_slosh": {
+    "sounds": [
+      "stillhere:sfx/void_slosh"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.void_slosh"
+  },
+  "sfx.ballast_click": {
+    "sounds": [
+      "stillhere:sfx/ballast_click"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.ballast_click"
+  },
+  "sfx.ceiling_splinter": {
+    "sounds": [
+      "stillhere:sfx/ceiling_splinter"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.ceiling_splinter"
+  },
+  "sfx.water_erupt": {
+    "sounds": [
+      "stillhere:sfx/water_erupt"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.water_erupt"
+  },
+  "sfx.lamp_pop": {
+    "sounds": [
+      "stillhere:sfx/lamp_pop"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.lamp_pop"
+  },
+  "sfx.static_snap": {
+    "sounds": [
+      "stillhere:sfx/static_snap"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.static_snap"
+  },
+  "sfx.warm_chime": {
+    "sounds": [
+      "stillhere:sfx/warm_chime"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.warm_chime"
+  }
 }

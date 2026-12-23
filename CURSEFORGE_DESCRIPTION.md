@@ -1,4 +1,4 @@
-# stillhere v1.2.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
+# stillhere v1.3.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
 
 **Nothing evil invaded your world. It's just terrified of being left alone in the dark again.**
 
@@ -9,7 +9,11 @@
 
 ---
 
-## Highlights (Updated for v1.2.0)
+## Highlights (Updated for v1.3.0)
+- **Dedicated Server & LAN Ready:** Per-UUID player profiles (`Anchor Base`, `MemoryBuffer`, `Post-Death Mercy`, teleport return anchors) and strict client/server separation.
+- **Reactive Title Screen & Playable Phase 5 Closure Ending:** Original nostalgic dusk/morning Title Screen that quietly reflects your world state, plus a heartfelt minimalist credits reflection and interactive choice between **`Leave the Lights On`** and **`Archive & Stop`** (peaceful read-only Museum Mode).
+- **Data-Driven Music Disc, 4 Keepsakes & 10-Node Silent Advancement Tree:** Play `tape_04_sunday` in any vanilla Jukebox, collect `Still Waiting`, `Unfinished Plank`, `Left Behind`, and `For You`, and uncover every silent milestone.
+- **Iris/Oculus & Shader Fallback + Performance Hardening:** Automatic vanilla screen-space fallback if Veil shaders conflict with external shaderpacks, `F3+T` clean reset, and budgeted Corruption ticks.
 - **127 Upgraded Horror & Memory Events (`#1`–`#127`):** Every single event audited & upgraded with safe solid-ground/headroom spawning, smart contextual awareness, multi-sensory audio/visuals, and zero chat-only stubs.
 - **Diegetic Field Journal & Player Agency:** Track ruins, memory realms, and clues inside your weathered Field Journal; empathetic actions (flowers/lanterns at ruins, crouching/nodding back at `OUTLINE`, sharing food with wolves) lower Guilt and hush Corruption, while hostility escalates the hunt.
 - **Complete Corruption System Overhaul (No Cylinder Spam!):** 12 custom glitched blocks (`glitch_missing_block`, `static_stone`, `bleeding_cobble`, `unloaded_grass`, `phantom_plank`, `null_glass`, `inverted_log`, `flicker_lamp`, `corrupt_barrier_seam`, `memory_ash`, `wrong_door`, `void_liquid`) + 21 real Stage 0–4 corrupted structures (dollhouse sliced houses, floating hallways, sky staircases, `void_liquid` pools, and `corrupted_player_echo` copies of your own base!).

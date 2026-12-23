@@ -84,7 +84,7 @@ public final class StillHereCommands {
                         default -> StillHereConfig.COMMON.allowLethalEvents.get() ? "ON" : "OFF (config)";
                     };
                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "[stillhere v1.2.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
+                            "[stillhere v1.3.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
                             "Meters -> Terror: %.1f | Ache: %.1f | Guilt: %.1f | Cling: %.1f | Corruption: %.1f%%%n" +
                             "Events fired: %d/127 | Structures: %d/25 | Realms: %d/13 | Empathy: %d%n" +
                             "Lethality: %s | InvMode: %s | Post-Death Mercy remaining: %ds",
@@ -369,10 +369,14 @@ public final class StillHereCommands {
                             return 1;
                         })))
 
-                // /stillhere closure [open|lights_on|archive_stop]
+                // /stillhere closure [open|credits|lights_on|archive_stop]
                 .then(Commands.literal("closure")
                         .then(Commands.literal("open").executes(ctx -> {
-                            StillHereNetworking.sendClientUi(ctx.getSource().getPlayerOrException(), "CLOSURE_CHOICE", "", 0);
+                            StillHereNetworking.sendClientUi(ctx.getSource().getPlayerOrException(), "CLOSURE_CREDITS", "", 0);
+                            return 1;
+                        }))
+                        .then(Commands.literal("credits").executes(ctx -> {
+                            StillHereNetworking.sendClientUi(ctx.getSource().getPlayerOrException(), "CLOSURE_CREDITS", "", 0);
                             return 1;
                         }))
                         .then(Commands.literal("lights_on").executes(ctx -> {

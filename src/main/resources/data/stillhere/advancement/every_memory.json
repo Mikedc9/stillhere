@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "stillhere:keepsake_still_waiting"
+    },
+    "title": {
+      "translate": "advancement.stillhere.every_memory.title"
+    },
+    "description": {
+      "translate": "advancement.stillhere.every_memory.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "stillhere:heard_the_knock"
+}

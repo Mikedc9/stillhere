@@ -1,5 +1,26 @@
 # Changelog — stillhere
 
+## [1.3.0] - 2026-12-23
+### Dedicated Server & Multiplayer / LAN Safety
+- Audited all classes and Mixins (`stillhere.mixins.json` strictly client-side; zero client-only imports in common/server code).
+- Added per-UUID `PlayerHorrorProfile` storage inside `StillHereSavedData` for per-player `Anchor Base`, `MemoryBuffer`, `Day 1` snapshots, personal `Cling`/`Guilt`/`Ache`, `Post-Death Mercy` cooldown, Field Journal delivery, and saved teleport return coordinates across all 13 dimensions.
+- Smoke-tested clean dedicated server boot via `./gradlew runServer`.
+
+### Reactive Title Screen & Playable Phase 5 Closure Ending
+- Added config-toggleable **Custom Reactive Title Screen** (`StillHereClientConfig.enableCustomTitleScreen`, default ON) with an original procedural faded golden dusk / doorway backdrop that quietly reacts to world state (`INITIAL` golden dusk + `left_on_read`, `MID_HORROR` dim mist + *"you left the door open."*, `ARCHIVED` sunlit morning + warm chime).
+- Built the complete playable **Phase 5 Closure** sequence (`ClosureCreditsScreen` -> `ClosureChoiceScreen`): plays clean un-detuned `turn_off_the_lights` piano, fades gently through 6 minimalist closing reflection stanzas, and offers **`Leave the Lights On`** (calm golden-hour survival) or **`Archive & Stop`** (peaceful read-only Museum Mode preventing grief/corruption/hostiles and updating the Title Screen).
+
+### Data-Driven Music Disc, Keepsakes & Silent Advancement Tree
+- Verified 1.21.1 `data/stillhere/jukebox_song/tape_04_sunday.json` and added a failsafe crafting recipe (`data/stillhere/recipe/tape_04_sunday.json`) so `tape_04_sunday` plays in any vanilla Jukebox and can be recovered if lost.
+- Registered 4 dedicated keepsake items (`Still Waiting`, `Unfinished Plank`, `Left Behind`, `For You`) dropped by their respective memory realms and grouped cleanly in the `stillhere` Creative Tab alongside the Field Journal, `tape_04_sunday`, and all 12 glitched blocks.
+- Added a **10-node silent Advancement Tree** (`data/stillhere/advancement/`) tracking Night 1, Second Knock, Whiteout, All 4 Scary Realms, All 6 Memory Realms, Hidden Disc, Decoded Final Letter, Unloaded Dock, and Phase 5 Closure.
+
+### Shader Fallback, Performance Hardening, Localization & Release Branding
+- Wrapped `VeilShaderController` with automatic **Iris/Oculus & shader-compile fallback** to vanilla screen-space vignette/tint/glitch overlays (single clean warning, zero crashes or stuck black screens) plus full state resets on death, respawn, dimension change, logout, and `F3+T` resource reload.
+- Added a budgeted per-tick block-mutation queue (`MAX_BLOCKS_PER_TICK = 24`, strict `level.isLoaded` check) in `CorruptionEngine` and safe bed/chest/structure exclusion for `corrupted_player_echo`.
+- Completed full `en_us.json` localization (150+ keys) and `"subtitle"` entries for all 60 sound events in `sounds.json`.
+- Created original 512×512 PNG logo (`stillhere_logo.png` & `docs/curseforge_logo_512.png`), bundled `LICENSE`, completed `META-INF/neoforge.mods.toml`, added `docs/CURSEFORGE_RELEASE_CHECKLIST.md`, and passed full privacy/leak audit.
+
 ## [1.2.0] - 2026-12-23
 ### Full Audit & Upgrade of All 118 Existing Events + Gameplay Agency
 - Audited and upgraded EVERY event `#1`–`#118` to eliminate weak/chat-only stubs, enforce solid-ground & 2-block headroom safety (`SafePlacementHelper`), enforce ambient horror entity caps (preventing pileups & TPS lag), and add contextual triggers (indoors vs. outdoors, cave vs. sky, water proximity, Survival vs. Creative).

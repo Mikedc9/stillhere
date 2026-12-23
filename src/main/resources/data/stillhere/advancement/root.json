@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "stillhere:field_journal"
+    },
+    "title": {
+      "translate": "advancement.stillhere.root.title"
+    },
+    "description": {
+      "translate": "advancement.stillhere.root.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "stillhere:textures/block/memory_ash.png"
+  },
+  "criteria": {
+    "entered": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

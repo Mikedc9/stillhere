@@ -19,12 +19,18 @@ public final class ModCreativeTabs {
                     .title(Component.translatable("itemGroup.stillhere"))
                     .icon(() -> new ItemStack(ModItems.FIELD_JOURNAL.get()))
                     .displayItems((params, output) -> {
+                        // Core Lore & ARG Items
                         output.accept(ModItems.FIELD_JOURNAL.get());
                         output.accept(ModItems.TAPE_04_SUNDAY_DISC.get());
                         output.accept(ModItems.FORGOTTEN_PAGE.get());
+                        // 4 Nostalgic Keepsakes
+                        output.accept(ModItems.KEEPSAKE_STILL_WAITING.get());
+                        output.accept(ModItems.KEEPSAKE_UNFINISHED_PLANK.get());
+                        output.accept(ModItems.KEEPSAKE_LEFT_BEHIND.get());
+                        output.accept(ModItems.KEEPSAKE_FOR_YOU.get());
+                        // Legacy Terrain & All 12 Glitched Blocks (Testing & Building)
                         output.accept(ModItems.BETA_GRASS_BLOCK_ITEM.get());
                         output.accept(ModItems.VOID_SEAM_BLOCK_ITEM.get());
-                        // All 12 v1.2.0 Glitched / Corrupted Blocks
                         output.accept(ModItems.GLITCH_MISSING_BLOCK_ITEM.get());
                         output.accept(ModItems.STATIC_STONE_ITEM.get());
                         output.accept(ModItems.BLEEDING_COBBLE_ITEM.get());

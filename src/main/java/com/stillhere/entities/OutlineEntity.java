@@ -64,7 +64,7 @@ public class OutlineEntity extends AbstractStillHereEntity {
                     data.setCorruptionPausedByWitness(true);
                     StillHereNetworking.syncState(sp, data);
                     StillHereNetworking.sendViewport(sp, "the rain feels warmer when someone stands beside you.", 0xFFF2D6, 0, 120, 0.0f);
-                    StillHereNetworking.sendClientUi(sp, "CLOSURE_CHOICE", "", 0);
+                    StillHereNetworking.sendClientUi(sp, "CLOSURE_CREDITS", "", 0);
                 }
             }
             return;

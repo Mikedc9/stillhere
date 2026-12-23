@@ -44,8 +44,9 @@ public class TheHostEntity extends AbstractStillHereEntity {
             offeredClosure = true;
             setAnimState(STATE_EXTEND_HAND);
             StillHereSavedData data = StillHereSavedData.get(sp.server);
+            com.stillhere.core.AdvancementHelper.grant(sp, "unloaded_dock");
             StillHereNetworking.sendViewport(sp, "I only left the wrapper running so you wouldn't lose it.", 0xFFF0DC, 0, 120, 0.0f);
-            StillHereNetworking.sendClientUi(sp, "CLOSURE_CHOICE", "", 0);
+            StillHereNetworking.sendClientUi(sp, "CLOSURE_CREDITS", "", 0);
             StillHereNetworking.syncState(sp, data);
         }
     }

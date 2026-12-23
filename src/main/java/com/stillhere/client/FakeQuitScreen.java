@@ -29,13 +29,13 @@ public class FakeQuitScreen extends Screen {
         int cx = this.width / 2;
         int cy = this.height / 2;
 
-        this.addRenderableWidget(Button.builder(Component.literal("Stay a Little Longer"), btn -> {
+        this.addRenderableWidget(Button.builder(Component.translatable("stillhere.quit.stay"), btn -> {
             if (this.minecraft != null) {
                 this.minecraft.setScreen(null);
             }
         }).bounds(cx - 102, cy + 16, 204, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Quit Anyway (Save & Exit Now)"), btn -> {
+        this.addRenderableWidget(Button.builder(Component.translatable("stillhere.quit.leave_now"), btn -> {
             ClientHorrorState.quitInterceptedOnce = true;
             disconnectCleanly(this.minecraft);
         }).bounds(cx - 102, cy + 44, 204, 20).build());

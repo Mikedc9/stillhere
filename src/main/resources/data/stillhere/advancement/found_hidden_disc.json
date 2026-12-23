@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "stillhere:tape_04_sunday"
+    },
+    "title": {
+      "translate": "advancement.stillhere.found_hidden_disc.title"
+    },
+    "description": {
+      "translate": "advancement.stillhere.found_hidden_disc.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "has_disc": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "stillhere:tape_04_sunday"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "stillhere:root"
+}

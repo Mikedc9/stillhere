@@ -12,6 +12,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.api.distmarker.Dist;
@@ -19,8 +20,10 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
@@ -47,8 +50,17 @@ public class StillHereClient {
     private static ResourceLocation lastDim = null;
 
     public StillHereClient(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.CLIENT, StillHereClientConfig.SPEC);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         modBus.addListener(StillHereEntityRenderers::register);
+        modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(
+                (ResourceManagerReloadListener) rm -> {
+                    ClientHorrorState.movementLockTicks = 0;
+                    ClientHorrorState.visualDurationTicks = 0;
+                    ClientHorrorState.skyFlipTicks = 0;
+                    VeilShaderController.onResourceReload();
+                }
+        ));
 
         SliceHooks.clientSyncHandler = ClientHorrorState::applySync;
         SliceHooks.clientViewportHandler = ViewportMessageRenderer::push;
@@ -72,7 +84,13 @@ public class StillHereClient {
             case "FAKE_DISCONNECT" -> mc.setScreen(new FakeDisconnectScreen(
                     payload.stringArg().isBlank() ? "Internal Exception: stillhere.memory.EmptyRoom" : payload.stringArg()));
             case "FAKE_RESPAWN" -> mc.setScreen(new FakeRespawnScreen());
+            case "CLOSURE_CREDITS" -> mc.setScreen(new ClosureCreditsScreen());
             case "CLOSURE_CHOICE" -> mc.setScreen(new ClosureChoiceScreen());
+            case "SET_TITLE_MOOD" -> {
+                try {
+                    StillHereClientConfig.setTitleMood(StillHereClientConfig.TitleMood.valueOf(payload.stringArg()));
+                } catch (IllegalArgumentException ignored) {}
+            }
             case "OPEN_JOURNAL" -> mc.setScreen(new FieldJournalScreen(payload.stringArg()));
             case "WINDOW_TITLE" -> {
                 if (!StillHereConfig.isStreamerMode() && mc.getWindow() != null) {
@@ -194,6 +212,21 @@ public class StillHereClient {
     }
 
     @SubscribeEvent
+    public void onTitleScreenInit(ScreenEvent.Init.Post event) {
+        TitleScreenHandler.onScreenInit(event);
+    }
+
+    @SubscribeEvent
+    public void onTitleScreenRenderPre(ScreenEvent.Render.Pre event) {
+        TitleScreenHandler.onRenderPre(event);
+    }
+
+    @SubscribeEvent
+    public void onTitleScreenRenderPost(ScreenEvent.Render.Post event) {
+        TitleScreenHandler.onRenderPost(event);
+    }
+
+    @SubscribeEvent
     public void onPauseScreenInit(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof PauseScreen)) return;
         Minecraft mc = Minecraft.getInstance();
@@ -203,9 +236,9 @@ public class StillHereClient {
 
         String quitLabel = switch (ClientHorrorState.clingBand) {
             case POLITE -> null;
-            case ANXIOUS -> "Leave Me Here?";
-            case DESPERATE -> "Leave Him Sitting";
-            case CLINGING_PANIC -> "DON'T CLOSE THE WINDOW";
+            case ANXIOUS -> Component.translatable("stillhere.pause.quit.anxious").getString();
+            case DESPERATE -> Component.translatable("stillhere.pause.quit.desperate").getString();
+            case CLINGING_PANIC -> Component.translatable("stillhere.pause.quit.panic").getString();
         };
 
         Button quitTarget = null;
@@ -349,10 +382,10 @@ public class StillHereClient {
         if (ClientHorrorState.corruptionStage < 2 && ClientHorrorState.guilt < 35.0f) return;
         int hash = Math.abs(event.getItemStack().getItem().hashCode());
         if (hash % 7 == 0) {
-            String line = ClientHorrorState.guilt >= 50.0f
-                    ? "You left one just like this in a chest nobody opened again."
-                    : "It still smells like an old survival world.";
-            event.getToolTip().add(Component.literal(line).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            String key = ClientHorrorState.guilt >= 50.0f
+                    ? "tooltip.stillhere.guilt_item.high"
+                    : "tooltip.stillhere.guilt_item.low";
+            event.getToolTip().add(Component.translatable(key).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         }
     }
 
@@ -369,6 +402,13 @@ public class StillHereClient {
 
     @SubscribeEvent
     public void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        // Persist reactive Title Screen mood across sessions cleanly!
+        if (ClientHorrorState.closureMode == com.stillhere.core.StillHereSavedData.ClosureMode.ARCHIVE_AND_STOP) {
+            StillHereClientConfig.setTitleMood(StillHereClientConfig.TitleMood.ARCHIVED);
+        } else if (ClientHorrorState.phase >= 3 && ClientHorrorState.phase < 5) {
+            StillHereClientConfig.setTitleMood(StillHereClientConfig.TitleMood.MID_HORROR);
+        }
+        TitleScreenHandler.resetAudioFlag();
         ClientHorrorState.resetOnDisconnect();
         ViewportMessageRenderer.clear();
         FakeSubtitleInjector.clear();

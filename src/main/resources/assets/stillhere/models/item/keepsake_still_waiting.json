@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "stillhere:item/keepsake_still_waiting"
+  }
+}

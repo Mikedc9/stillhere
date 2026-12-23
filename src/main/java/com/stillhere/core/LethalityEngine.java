@@ -75,11 +75,12 @@ public final class LethalityEngine {
         ServerLevel level = player.serverLevel();
         long now = level.getGameTime();
 
-        // Determine if a lethal roll is permitted
+        // Determine if a lethal roll is permitted (per-UUID Post-Death Mercy cooldown!)
+        var prof = data.getProfile(player);
         boolean configAllowed = StillHereConfig.COMMON.allowLethalEvents.get()
                 && StillHereConfig.pace() != StillHereConfig.PacePreset.MUSEUM_PEACEFUL;
         int forcedMode = data.getLethalOverrideMode(); // 0=normal, 1=force, -1=off
-        boolean inMercy = now < data.getPostDeathMercyUntilTick();
+        boolean inMercy = now < Math.max(prof.getPostDeathMercyUntilTick(), data.getPostDeathMercyUntilTick());
 
         boolean willKill = false;
         if (forcedMode == 1) {
@@ -90,7 +91,8 @@ public final class LethalityEngine {
         }
 
         if (willKill) {
-            // Genuine conditional horror death!
+            // Genuine conditional horror death (20-min Post-Death Mercy per player UUID!)
+            prof.setPostDeathMercyUntilTick(now + MERCY_DURATION_TICKS);
             data.setPostDeathMercyUntilTick(now + MERCY_DURATION_TICKS);
             data.addTerror(18.0);
             StillHereNetworking.syncStateWithTransient(player, data, 15, 2, 1.0f, 30, false, 0, 0, 0, false);
@@ -146,7 +148,7 @@ public final class LethalityEngine {
         if (ignoredWarning) {
             chance += 0.16; // Ignored explicit FREEZE / DON'T RUN / STOP warning
         }
-        if (data.getEntityAttackCount() >= 2) {
+        if (data.getProfile(player).getEntityAttackCount() >= 2 || data.getEntityAttackCount() >= 2) {
             chance += 0.14; // Repeatedly attacking unkillable horror entities
         }
         if (data.getTerror() >= 80.0) {
@@ -157,6 +159,12 @@ public final class LethalityEngine {
 
     public static long getRemainingMercySeconds(ServerLevel level, StillHereSavedData data) {
         long rem = data.getPostDeathMercyUntilTick() - level.getGameTime();
+        return Math.max(0L, rem / 20L);
+    }
+
+    public static long getRemainingMercySeconds(ServerPlayer player, StillHereSavedData data) {
+        long until = Math.max(data.getProfile(player).getPostDeathMercyUntilTick(), data.getPostDeathMercyUntilTick());
+        long rem = until - player.serverLevel().getGameTime();
         return Math.max(0L, rem / 20L);
     }
 

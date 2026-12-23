@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "stillhere:wrong_door"
+    },
+    "title": {
+      "translate": "advancement.stillhere.heard_the_knock.title"
+    },
+    "description": {
+      "translate": "advancement.stillhere.heard_the_knock.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "stillhere:survive_night_one"
+}

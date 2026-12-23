@@ -70,24 +70,32 @@ public final class TensionEngine {
 
         for (ServerPlayer player : players) {
             ServerLevel level = player.serverLevel();
-            MemoryBuffer mem = data.getMemoryBuffer();
+            PlayerHorrorProfile prof = data.getProfile(player);
+            MemoryBuffer mem = prof.getMemoryBuffer();
             if (!DimensionEventController.isStillHereDimension(level.dimension())) {
                 mem.setSpawnPos(player.blockPosition());
+                data.getMemoryBuffer().setSpawnPos(player.blockPosition());
             }
 
-            // Record movement snapshot every 5 ticks (4Hz -> 40s rolling buffer)
+            // Record movement snapshot every 5 ticks (4Hz -> 40s rolling buffer, per-UUID!)
             if (tickCounter % 5 == 0) {
                 mem.recordMovement(
                         player.getX(), player.getY(), player.getZ(),
                         player.getYRot(), player.getXRot(),
                         player.isShiftKeyDown(), player.swinging, !player.onGround()
                 );
+                data.getMemoryBuffer().recordMovement(
+                        player.getX(), player.getY(), player.getZ(),
+                        player.getYRot(), player.getXRot(),
+                        player.isShiftKeyDown(), player.swinging, !player.onGround()
+                );
 
-                // AFK detection
+                // AFK detection (per player)
                 Vec3 prev = LAST_POS.put(player.getUUID(), player.position());
                 if (prev != null && prev.distanceToSqr(player.position()) < 0.0004) {
                     mem.setCurrentAfkTicks(mem.getCurrentAfkTicks() + 5);
                     if (mem.getCurrentAfkTicks() > 20 * 60 && tickCounter % 200 == 0 && data.getPhase() < 5) {
+                        prof.addCling(1.2);
                         data.addCling(1.2);
                     }
                 } else {
@@ -95,13 +103,14 @@ public final class TensionEngine {
                 }
             }
 
-            // Give Field Journal subtly early on (around 90s or upon setting up shelter)
-            if (!data.isFieldJournalGiven() && data.getActivePlayTicks() > 20 * 90 && tickCounter % 40 == 0) {
+            // Give Field Journal subtly early on (per-UUID!)
+            if (!prof.isFieldJournalGiven() && data.getActivePlayTicks() > 20 * 90 && tickCounter % 40 == 0) {
                 giveFieldJournalSubtly(player, data);
             }
 
-            // Capture harmless desaturated Day 1 snapshot early in Hour 1
-            if (!data.isDayOneSnapshotTaken() && data.getActivePlayTicks() > 20 * 120 && tickCounter % 200 == 0) {
+            // Capture harmless desaturated Day 1 snapshot early in Hour 1 (per-UUID!)
+            if (!prof.isDayOneSnapshotTaken() && data.getActivePlayTicks() > 20 * 120 && tickCounter % 200 == 0) {
+                prof.setDayOneSnapshotTaken(true);
                 data.setDayOneSnapshotTaken(true);
                 StillHereNetworking.sendClientUi(player, "DAY1_SNAPSHOT", "", 0);
             }
@@ -118,7 +127,9 @@ public final class TensionEngine {
     }
 
     public static void giveFieldJournalSubtly(ServerPlayer player, StillHereSavedData data) {
-        if (data.isFieldJournalGiven()) return;
+        PlayerHorrorProfile prof = data.getProfile(player);
+        if (prof.isFieldJournalGiven()) return;
+        prof.setFieldJournalGiven(true);
         data.setFieldJournalGiven(true);
         ItemStack journal = new ItemStack(ModItems.FIELD_JOURNAL.get());
         if (!player.getInventory().add(journal)) {
@@ -214,7 +225,16 @@ public final class TensionEngine {
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer sp)) return;
         StillHereSavedData data = StillHereSavedData.get(sp.server);
-        MemoryBuffer mem = data.getMemoryBuffer();
+
+        // Phase 5 Archive & Stop — peaceful read-only Museum Mode prevents destructive grief (unless Creative)!
+        if (data.getClosureMode() == StillHereSavedData.ClosureMode.ARCHIVE_AND_STOP && !sp.isCreative()) {
+            event.setCanceled(true);
+            StillHereNetworking.sendFakeSubtitle(sp, "This world is archived peacefully (read-only museum mode)", 0, 0, 0, 65);
+            return;
+        }
+
+        PlayerHorrorProfile prof = data.getProfile(sp);
+        MemoryBuffer mem = prof.getMemoryBuffer();
         BlockPos pos = event.getPos();
 
         if (event.getState().is(BlockTags.LOGS)) {
@@ -252,7 +272,8 @@ public final class TensionEngine {
     public static void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         StillHereSavedData data = StillHereSavedData.get(sp.server);
-        MemoryBuffer mem = data.getMemoryBuffer();
+        PlayerHorrorProfile prof = data.getProfile(sp);
+        MemoryBuffer mem = prof.getMemoryBuffer();
         BlockPos pos = event.getPos();
 
         if (event.getPlacedBlock().getBlock() instanceof TorchBlock) {
@@ -326,10 +347,14 @@ public final class TensionEngine {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         var state = event.getLevel().getBlockState(event.getPos());
         StillHereSavedData data = StillHereSavedData.get(sp.server);
+        MemoryBuffer mem = data.getProfile(sp).getMemoryBuffer();
         if (state.getBlock() instanceof ChestBlock) {
+            mem.setFavoriteChestPos(event.getPos());
             data.getMemoryBuffer().setFavoriteChestPos(event.getPos());
         }
         if (state.is(BlockTags.BEDS)) {
+            mem.setBedPos(event.getPos());
+            mem.setAnchorBasePos(event.getPos());
             data.getMemoryBuffer().setBedPos(event.getPos());
             data.getMemoryBuffer().setAnchorBasePos(event.getPos());
             giveFieldJournalSubtly(sp, data);

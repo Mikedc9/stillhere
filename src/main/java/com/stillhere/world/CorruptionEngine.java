@@ -35,13 +35,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 
 /**
- * Complete v1.2.0 Corruption System Overhaul (ZERO repetitive cylinder/pillar spam!).
- * Spawns genuine multi-block corrupted structures across Stages 0-4 using all 12 custom glitched blocks,
- * plus gameplay/environmental corruption mechanics (mob freezes, crop dead-bush swaps, phantom furnace smelting,
- * chest slot re-sorting, brief gravity dips, step-echo stutters, and cave CRT whine).
+ * Complete v1.3.0 Corruption System Overhaul (ZERO repetitive cylinder/pillar spam!).
+ * Uses a budgeted per-tick block mutation queue (zero recursive chunk-loading cascades),
+ * safe Anchor/bed/structure exclusion for corrupted_player_echo, 12 custom glitched blocks,
+ * 21 multi-block corrupted structures, and environmental corruption anomalies.
  */
 public final class CorruptionEngine {
     public static final List<String> FEATURE_TYPES = List.of(
@@ -51,9 +53,32 @@ public final class CorruptionEngine {
             "void_pool", "player_echo", "border_wall", "tilted_ruin", "sky_door_ring", "ash_wasteland"
     );
 
+    private record QueuedSet(ServerLevel level, BlockPos pos, BlockState state) {}
+    private static final Deque<QueuedSet> MUTATION_QUEUE = new ArrayDeque<>();
+    private static final int MAX_BLOCKS_PER_TICK = 24;
     private static int ticker = 0;
 
+    private static void enqueueBlock(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!level.isLoaded(pos)) return;
+        if (MUTATION_QUEUE.size() < 4096) {
+            MUTATION_QUEUE.addLast(new QueuedSet(level, pos.immutable(), state));
+        }
+    }
+
+    private static void drainMutationQueue() {
+        int budget = MAX_BLOCKS_PER_TICK;
+        while (budget-- > 0 && !MUTATION_QUEUE.isEmpty()) {
+            QueuedSet q = MUTATION_QUEUE.pollFirst();
+            if (q != null && q.level().isLoaded(q.pos())) {
+                if (!q.level().getBlockState(q.pos()).is(Blocks.BEDROCK)) {
+                    q.level().setBlock(q.pos(), q.state(), 3);
+                }
+            }
+        }
+    }
+
     public static void tick(ServerLevel level, ServerPlayer player, StillHereSavedData data) {
+        drainMutationQueue();
         if (data.isCorruptionPaused(level.getGameTime())) return;
         if (DimensionEventController.isStillHereDimension(level.dimension())) return;
 
@@ -122,19 +147,24 @@ public final class CorruptionEngine {
         int ty = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
         BlockPos surface = new BlockPos(tx, ty, tz);
 
-        // Safety: never corrupt right inside player's bed/chest Anchor radius (10 blocks)
-        BlockPos anchor = data.getAnchorOr(player.blockPosition());
-        if (surface.closerThan(anchor, 10.0)) return;
+        // Safety: never corrupt inside ANY player's bed/chest/Anchor radius (14 blocks) or on top of unloaded chunks!
+        if (!level.isLoaded(surface) || data.isAnyPlayerBedOrAnchorNear(surface, 14.0)) return;
 
         String pick = pickFeatureForStage(stage, rng);
         if ("player_echo".equals(pick)) {
-            // Spawn echo base 60-110 blocks away in the fog
+            // Spawn echo base 60-110 blocks away in loaded terrain, strictly away from structures & player beds/chests!
             double eAng = rng.nextDouble() * Math.PI * 2.0;
-            int eDist = 60 + rng.nextInt(50);
+            int eDist = 60 + rng.nextInt(45);
             int ex = player.getBlockX() + (int) (Math.cos(eAng) * eDist);
             int ez = player.getBlockZ() + (int) (Math.sin(eAng) * eDist);
+            BlockPos probe = new BlockPos(ex, player.getBlockY(), ez);
+            if (!level.isLoaded(probe)) return;
             int ey = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ex, ez);
-            spawnFeatureAt(level, player, data, "player_echo", new BlockPos(ex, ey, ez));
+            BlockPos echoPos = new BlockPos(ex, ey, ez);
+            if (data.isAnyPlayerBedOrAnchorNear(echoPos, 24.0) || LiminalStructureManager.isNearTrackedStructure(echoPos, 24.0)) {
+                return;
+            }
+            spawnFeatureAt(level, player, data, "player_echo", echoPos);
             return;
         }
         spawnFeatureAt(level, player, data, pick, surface);
@@ -393,16 +423,17 @@ public final class CorruptionEngine {
             case "ash_wasteland" -> {
                 for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
                     if (dx * dx + dz * dz > 20) continue;
+                    BlockPos col = new BlockPos(o.getX() + dx, o.getY(), o.getZ() + dz);
+                    if (!level.isLoaded(col)) continue;
                     int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, o.getX() + dx, o.getZ() + dz) - 1;
                     BlockPos p = new BlockPos(o.getX() + dx, sy, o.getZ() + dz);
                     if (level.getBlockState(p).blocksMotion() && !level.getBlockState(p).is(Blocks.BEDROCK)) {
                         BlockState st = (dx == 0) ? ModBlocks.CORRUPT_BARRIER_SEAM.get().defaultBlockState()
                                 : ((dx + dz) % 7 == 0 ? ModBlocks.GLITCH_MISSING_BLOCK.get().defaultBlockState() : ModBlocks.MEMORY_ASH.get().defaultBlockState());
-                        level.setBlock(p, st, 3);
+                        enqueueBlock(level, p, st);
                     }
                 }
-                // Leafless inverted log spire on edge
-                for (int y = 0; y < 5; y++) level.setBlock(o.offset(3, y, 2), ModBlocks.INVERTED_LOG.get().defaultBlockState(), 3);
+                for (int y = 0; y < 5; y++) enqueueBlock(level, o.offset(3, y, 2), ModBlocks.INVERTED_LOG.get().defaultBlockState());
             }
             default -> {
                 return false;

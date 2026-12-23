@@ -116,8 +116,40 @@ public class StillHereSavedData extends SavedData {
     private final List<String> journalNotes = new ArrayList<>();
     private final List<BlockPos> monolithPositions = new ArrayList<>();
 
-    // Memory Buffer
+    // Per-UUID player profiles for full LAN & dedicated multiplayer safety
+    private final Map<java.util.UUID, PlayerHorrorProfile> playerProfiles = new HashMap<>();
+
+    // Memory Buffer (legacy fallback)
     private MemoryBuffer memoryBuffer = new MemoryBuffer();
+
+    public PlayerHorrorProfile getProfile(java.util.UUID playerId) {
+        return playerProfiles.computeIfAbsent(playerId, id -> {
+            PlayerHorrorProfile prof = new PlayerHorrorProfile(id);
+            setDirty();
+            return prof;
+        });
+    }
+
+    public PlayerHorrorProfile getProfile(net.minecraft.server.level.ServerPlayer player) {
+        return getProfile(player.getUUID());
+    }
+
+    public java.util.Collection<PlayerHorrorProfile> getAllProfiles() {
+        return playerProfiles.values();
+    }
+
+    public boolean isAnyPlayerBedOrAnchorNear(BlockPos pos, double radius) {
+        for (PlayerHorrorProfile p : playerProfiles.values()) {
+            BlockPos a = p.getMemoryBuffer().getAnchorBasePos();
+            if (a != null && a.closerThan(pos, radius)) return true;
+            BlockPos b = p.getMemoryBuffer().getBedPos();
+            if (b != null && b.closerThan(pos, radius)) return true;
+            BlockPos c = p.getMemoryBuffer().getFavoriteChestPos();
+            if (c != null && c.closerThan(pos, radius)) return true;
+        }
+        BlockPos legacy = memoryBuffer.getAnchorBasePos();
+        return legacy != null && legacy.closerThan(pos, radius);
+    }
 
     public static StillHereSavedData get(MinecraftServer server) {
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);
@@ -442,6 +474,7 @@ public class StillHereSavedData extends SavedData {
         this.visitedRealms.clear();
         this.journalNotes.clear();
         this.monolithPositions.clear();
+        this.playerProfiles.clear();
         this.memoryBuffer = new MemoryBuffer();
         setDirty();
     }
@@ -520,6 +553,12 @@ public class StillHereSavedData extends SavedData {
             monos.add(pt);
         }
         tag.put("monolithPositions", monos);
+
+        ListTag profs = new ListTag();
+        for (PlayerHorrorProfile prof : playerProfiles.values()) {
+            profs.add(prof.save());
+        }
+        tag.put("playerProfiles", profs);
 
         tag.put("memoryBuffer", memoryBuffer.save());
         return tag;
@@ -602,6 +641,14 @@ public class StillHereSavedData extends SavedData {
         for (int i = 0; i < monos.size(); i++) {
             CompoundTag pt = monos.getCompound(i);
             data.monolithPositions.add(new BlockPos(pt.getInt("x"), pt.getInt("y"), pt.getInt("z")));
+        }
+
+        if (tag.contains("playerProfiles", Tag.TAG_LIST)) {
+            ListTag profs = tag.getList("playerProfiles", Tag.TAG_COMPOUND);
+            for (int i = 0; i < profs.size(); i++) {
+                PlayerHorrorProfile prof = PlayerHorrorProfile.load(profs.getCompound(i));
+                data.playerProfiles.put(prof.getPlayerId(), prof);
+            }
         }
 
         if (tag.contains("memoryBuffer", Tag.TAG_COMPOUND)) {

@@ -42,8 +42,8 @@ public class FieldJournalItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("A weathered notebook with damp corners.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-        tooltip.add(Component.literal("Right-click to read what the world still remembers.").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.stillhere.field_journal.1").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        tooltip.add(Component.translatable("tooltip.stillhere.field_journal.2").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     public static String buildDiegeticJournalText(StillHereSavedData d) {

@@ -79,6 +79,11 @@ public final class ViewportMessageRenderer {
         int h = gg.guiHeight();
         boolean hudHidden = mc.options.hideGui;
 
+        // 0. Safe Vanilla Screen-Space Fallback Overlays when Veil is unavailable or Iris/Oculus is active
+        if (VeilShaderController.isUsingFallbackOverlay()) {
+            renderFallbackScreenOverlay(gg, w, h);
+        }
+
         // 1. Event #90 Sky Wireframe tear overlay when looking upward
         if (ClientHorrorState.skyTearTicks > 0 && mc.player.getXRot() < -15.0f) {
             int scroll = (int) ((mc.level != null ? mc.level.getGameTime() : 0L) * 3 % 220);
@@ -144,6 +149,41 @@ public final class ViewportMessageRenderer {
             }
 
             gg.drawString(font, m.text, x, y, color, true);
+        }
+    }
+
+    private static void renderFallbackScreenOverlay(GuiGraphics gg, int w, int h) {
+        float vig = VeilShaderController.getFallbackVignette();
+        if (vig > 0.05f) {
+            int band = Math.max(18, (int) (h * 0.16f));
+            int a = ((int) (Mth.clamp(vig * 0.55f, 0.0f, 0.65f) * 255.0f)) << 24;
+            gg.fillGradient(0, 0, w, band, a, 0x00000000);
+            gg.fillGradient(0, h - band, w, h, 0x00000000, a);
+        }
+        float whiteout = VeilShaderController.getFallbackWhiteout();
+        if (whiteout > 0.05f) {
+            int a = ((int) (Mth.clamp(whiteout * 0.36f, 0.0f, 0.48f) * 255.0f)) << 24;
+            gg.fill(0, 0, w, h, a | 0xF2F4F2);
+        }
+        float warmth = VeilShaderController.getFallbackWarmth();
+        if (warmth > 0.05f) {
+            int a = ((int) (Mth.clamp(warmth * 0.16f, 0.0f, 0.22f) * 255.0f)) << 24;
+            gg.fill(0, 0, w, h, a | 0xFFE2B0);
+        }
+        float glitch = VeilShaderController.getFallbackGlitch();
+        if (glitch > 0.08f) {
+            int bands = Math.min(8, 2 + (int) (glitch * 6));
+            for (int i = 0; i < bands; i++) {
+                int y = RNG.nextInt(Math.max(1, h - 6));
+                int bh = 2 + RNG.nextInt(6);
+                gg.fill(0, y, w, y + bh, (i % 2 == 0) ? 0x55FF33FF : 0x66000000);
+            }
+        }
+        float strobe = VeilShaderController.getFallbackStrobe();
+        if (strobe > 0.1f) {
+            boolean guard = com.stillhere.core.StillHereConfig.isFlashGuard();
+            int a = ((int) (Mth.clamp(strobe * (guard ? 0.55f : 0.42f), 0.0f, 0.68f) * 255.0f)) << 24;
+            gg.fill(0, 0, w, h, a | (guard ? 0x08080C : 0xEAEAEA));
         }
     }
 

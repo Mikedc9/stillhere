@@ -757,7 +757,14 @@ public final class LiminalStructureManager {
 
     private static void registerZone(String type, BlockPos origin, BlockPos exit, int radius) {
         ZONES.add(new ActiveLiminalZone(type, origin.immutable(), exit.immutable(), radius));
-        while (ZONES.size() > 16) ZONES.remove(0);
+        while (ZONES.size() > 24) ZONES.remove(0);
+    }
+
+    public static boolean isNearTrackedStructure(BlockPos pos, double margin) {
+        for (ActiveLiminalZone z : ZONES) {
+            if (pos.closerThan(z.origin, z.radius + margin)) return true;
+        }
+        return false;
     }
 
     private static void fillBox(ServerLevel level, BlockPos o, int w, int h, int d, BlockState shell, BlockState inside) {

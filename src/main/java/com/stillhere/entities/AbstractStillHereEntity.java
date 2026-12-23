@@ -86,6 +86,8 @@ public abstract class AbstractStillHereEntity extends PathfinderMob implements G
 
     protected void onPlayerStruck(ServerPlayer player) {
         StillHereSavedData data = StillHereSavedData.get(player.server);
+        data.getProfile(player).incrementEntityAttackCount();
+        data.getProfile(player).addGuilt(6.0, "swung at " + getType().getDescription().getString());
         data.incrementEntityAttackCount();
         data.addGuilt(6.0, "swung at " + getType().getDescription().getString());
         data.addTerror(12.0);

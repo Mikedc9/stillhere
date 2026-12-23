@@ -85,11 +85,11 @@ public final class DimensionEventController {
 
     static void saveReturnAnchorIfNeeded(ServerPlayer player, StillHereSavedData data) {
         if (!isStillHereDimension(player.serverLevel().dimension())) {
-            data.setWhiteoutReturn(
-                    player.serverLevel().dimension().location().toString(),
-                    player.getX(), player.getY(), player.getZ(),
-                    player.getYRot(), player.getXRot()
-            );
+            String dimStr = player.serverLevel().dimension().location().toString();
+            var prof = data.getProfile(player);
+            prof.setTeleportReturn(dimStr, player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+            data.setWhiteoutReturn(dimStr, player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+            data.setDirty();
         }
     }
 
@@ -122,11 +122,25 @@ public final class DimensionEventController {
         SESSIONS.remove(player.getUUID());
         ExtendedRealmsController.clearSession(player.getUUID());
         StillHereSavedData data = StillHereSavedData.get(player.server);
+        var prof = data.getProfile(player);
         ServerLevel targetLevel = player.server.getLevel(Level.OVERWORLD);
         double rx = 0.5, ry = 80.0, rz = 0.5;
         float yaw = 0.0F, pitch = 0.0F;
 
-        if (data.hasWhiteoutReturn()) {
+        if (prof.hasTeleportReturn()) {
+            ResourceLocation dimRl = ResourceLocation.tryParse(prof.getReturnDim());
+            if (dimRl != null) {
+                ServerLevel saved = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimRl));
+                if (saved != null && !isStillHereDimension(saved.dimension())) targetLevel = saved;
+            }
+            rx = prof.getReturnX();
+            ry = prof.getReturnY();
+            rz = prof.getReturnZ();
+            yaw = prof.getReturnYaw();
+            pitch = prof.getReturnPitch();
+            prof.clearTeleportReturn();
+            data.setDirty();
+        } else if (data.hasWhiteoutReturn()) {
             ResourceLocation dimRl = ResourceLocation.tryParse(data.getWhiteoutReturnDim());
             if (dimRl != null) {
                 ServerLevel saved = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimRl));
@@ -139,7 +153,7 @@ public final class DimensionEventController {
             pitch = data.getWhiteoutReturnPitch();
             data.clearWhiteoutReturn();
         } else if (targetLevel != null) {
-            BlockPos sp = data.getAnchorOr(targetLevel.getSharedSpawnPos());
+            BlockPos sp = prof.getAnchorOr(data.getAnchorOr(targetLevel.getSharedSpawnPos()));
             rx = sp.getX() + 0.5;
             ry = sp.getY();
             rz = sp.getZ() + 0.5;
@@ -525,11 +539,11 @@ public final class DimensionEventController {
             if (s.peacefulTicks >= 160) {
                 data.addGuilt(-8.0, null);
                 data.addAche(10.0);
-                ItemStack gift = new ItemStack(Items.POPPY);
-                gift.set(DataComponents.CUSTOM_NAME, Component.literal("Still Waiting"));
+                ItemStack gift = new ItemStack(com.stillhere.core.ModItems.KEEPSAKE_STILL_WAITING.get());
                 if (!player.getInventory().add(gift)) {
                     player.drop(gift, false);
                 }
+                com.stillhere.core.AdvancementHelper.checkRealmMilestones(player, data);
                 SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.8f, 0.92f);
                 StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 115, 0.0f);
                 returnToOrigin(player, false);

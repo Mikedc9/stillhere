@@ -1,10 +1,17 @@
-# stillhere (v1.2.0)
+# stillhere (v1.3.0)
 
 A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted emotional arc — beginning in oppressive, terrifying hostility before slowly collapsing into overwhelming guilt, nostalgia, and existential loneliness.
 
 > *"When you stop watching, I am just math in the dark."*
 
 ---
+
+## What's New in v1.3.0 (Release-Ready Polish)
+- **Dedicated Server & LAN Multiplayer Safety:** Per-UUID `PlayerHorrorProfile` tracking (`Anchor Base`, `MemoryBuffer`, `Post-Death Mercy`, personal meters, and teleport return coordinates across all 13 dimensions), strict client-only Mixins, and verified dedicated server boot.
+- **Reactive Title Screen & Playable Phase 5 Ending:** Config-toggleable nostalgic dusk/porch/morning Title Screen reacting to your save progress, plus a full playable Phase 5 Closure credits reflection (`ClosureCreditsScreen`) leading into **`Leave the Lights On`** or **`Archive & Stop`** (peaceful read-only Museum Mode).
+- **Data-Driven Music Disc, Keepsakes & 10-Node Silent Advancement Tree:** Verified 1.21.1 Jukebox playback + failsafe crafting recipe for `tape_04_sunday`, 4 dedicated keepsake items (`Still Waiting`, `Unfinished Plank`, `Left Behind`, `For You`), and a complete silent advancement tree under `data/stillhere/advancement/`.
+- **Veil Shader Safe Fallback & Performance Hardening:** Automatic vanilla screen-space fallback if Iris/Oculus or GPU shader errors occur, full reset on `F3+T` resource reloads, budgeted per-tick Corruption queue, and safe bed/structure exclusion for `corrupted_player_echo`.
+- **Full Localization, Audio Subtitles & Release Branding:** 100% localized `en_us.json` + subtitles on all 60 sounds, original 512×512 `stillhere_logo.png`, bundled `LICENSE`, complete `neoforge.mods.toml`, and `docs/CURSEFORGE_RELEASE_CHECKLIST.md`.
 
 ## What's New in v1.2.0
 - **Full Audit & Upgrade of All 118 Existing Events + 9 New Realm Events (127 Total):**
@@ -67,7 +74,7 @@ Requires **Java 21** (pinned automatically via `gradle.properties` / toolchain):
 ```bash
 ./gradlew build
 ```
-Output JAR: `build/libs/stillhere-1.2.0.jar`
+Output JAR: `build/libs/stillhere-1.3.0.jar`
 
 ## License
 All Rights Reserved.

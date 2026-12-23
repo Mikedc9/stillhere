@@ -1,0 +1,21 @@
+All Rights Reserved — stillhere (Minecraft 1.21.1 NeoForge Mod)
+Copyright (c) 2026 Miguel
+
+All source code, custom models, custom textures, custom structures, and original
+synthesized soundtrack/SFX audio assets included in this repository and release
+JAR are original works created for `stillhere`.
+
+You may:
+- Download, play, stream, and showcase `stillhere` in singleplayer, LAN, or
+  dedicated multiplayer servers.
+- Include `stillhere` in non-commercial CurseForge/Modrinth modpacks that link
+  directly to the official CurseForge/GitHub release page.
+
+You may not:
+- Re-upload, mirror, or redistribute the mod JAR or its assets as your own work
+  on third-party sites without explicit written permission.
+
+Third-Party Dependencies (Required Separately, Not Bundled):
+- NeoForge (LGPL-2.1)
+- GeckoLib (MIT)
+- Veil (MIT)

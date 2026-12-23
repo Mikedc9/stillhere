@@ -38,11 +38,11 @@ public final class WhiteoutController {
 
         StillHereSavedData data = StillHereSavedData.get(player.server);
         if (!player.serverLevel().dimension().equals(WHITEOUT_DIMENSION)) {
-            data.setWhiteoutReturn(
-                    player.serverLevel().dimension().location().toString(),
-                    player.getX(), player.getY(), player.getZ(),
-                    player.getYRot(), player.getXRot()
-            );
+            String dimStr = player.serverLevel().dimension().location().toString();
+            var prof = data.getProfile(player);
+            prof.setTeleportReturn(dimStr, player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+            prof.setActiveTeleportKind("whiteout");
+            data.setWhiteoutReturn(dimStr, player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
         }
         data.incrementWhiteoutCount();
         data.setActiveTeleportKind("whiteout");
@@ -99,15 +99,29 @@ public final class WhiteoutController {
 
     public static boolean exitWhiteout(ServerPlayer player) {
         StillHereSavedData data = StillHereSavedData.get(player.server);
+        var prof = data.getProfile(player);
         ServerLevel targetLevel = player.server.getLevel(Level.OVERWORLD);
         double rx = 0.5, ry = 80.0, rz = 0.5;
         float yaw = 0.0F, pitch = 0.0F;
 
-        if (data.hasWhiteoutReturn()) {
+        if (prof.hasTeleportReturn()) {
+            ResourceLocation dimRl = ResourceLocation.tryParse(prof.getReturnDim());
+            if (dimRl != null) {
+                ServerLevel saved = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimRl));
+                if (saved != null && !DimensionEventController.isStillHereDimension(saved.dimension())) targetLevel = saved;
+            }
+            rx = prof.getReturnX();
+            ry = prof.getReturnY();
+            rz = prof.getReturnZ();
+            yaw = prof.getReturnYaw();
+            pitch = prof.getReturnPitch();
+            prof.clearTeleportReturn();
+            data.setDirty();
+        } else if (data.hasWhiteoutReturn()) {
             ResourceLocation dimRl = ResourceLocation.tryParse(data.getWhiteoutReturnDim());
             if (dimRl != null) {
                 ServerLevel saved = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimRl));
-                if (saved != null) targetLevel = saved;
+                if (saved != null && !DimensionEventController.isStillHereDimension(saved.dimension())) targetLevel = saved;
             }
             rx = data.getWhiteoutReturnX();
             ry = data.getWhiteoutReturnY();
@@ -142,6 +156,7 @@ public final class WhiteoutController {
         }
 
         // Release movement lock + 4s heavy breathing behind shoulder
+        com.stillhere.core.AdvancementHelper.grant(returned, "returned_from_whiteout");
         StillHereNetworking.syncStateWithTransient(returned, data, 0, 1, 0.45f, 12, false, 0, 0, 0, false);
         returned.level().playSound(null, returned.blockPosition(), ModSounds.SFX_HEAVY_BREATH.get(), SoundSource.HOSTILE, 0.9f, 0.92f);
         StillHereNetworking.sendFakeSubtitle(returned, "Heavy breathing (behind your shoulder)", -0.5, 0, -1, 80);

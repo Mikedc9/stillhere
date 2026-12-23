@@ -1,12 +1,17 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
+issueTrackerURL="https://github.com/Mikedc9/stillhere/issues"
 
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+displayURL="https://github.com/Mikedc9/stillhere"
+logoFile="stillhere_logo.png"
+logoBlur=false
 authors="${mod_authors}"
+credits="Built with NeoForge, GeckoLib 4.8.4, and Veil 1.2.1. Recommended optional companions (not bundled): Golden Days resource packs, Nostalgic Tweaks, Polytone, EMF, and ETF."
 description='''${mod_description}'''
 
 [[mixins]]
