@@ -159,6 +159,7 @@ public class FieldJournalItem extends Item {
             case "hollow_lighthouse" -> "Dark Coastal Lighthouse (tallied walls)";
             case "childhood_bunker" -> "Secret Dirt Bunker (never found)";
             case "corrupted_player_echo" -> "An Echo of Your Own Shelter";
+            case "abandoned_player_base" -> "Abandoned Two-Story Base (armor stands left behind)";
             default -> id.replace('_', ' ');
         };
     }

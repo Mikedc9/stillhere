@@ -28,8 +28,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.portal.DimensionTransition;
@@ -62,8 +64,11 @@ public final class DimensionEventController {
         String kind; // old_house | zero_light | before_loaded
         int ticks = 0;
         int peacefulTicks = 0;
+        boolean rewardGranted = false;
+        int sneakExitTicks = 0;
         boolean shownDogText1 = false;
         boolean shownDogText2 = false;
+        boolean shownDogText3 = false;
         boolean provoked = false;
         int provokeTicks = 0;
         int poppedLamps = 0;
@@ -261,16 +266,23 @@ public final class DimensionEventController {
         // Pale poster-mark squares on plank wall
         dim.setBlock(new BlockPos(-1, y0 + 2, 5), Blocks.WHITE_TERRACOTTA.defaultBlockState(), 3);
         dim.setBlock(new BlockPos(1, y0 + 2, 5), Blocks.LIGHT_GRAY_TERRACOTTA.defaultBlockState(), 3);
-        // Warm flickering torches
+        // Warm flickering wall torches properly attached to solid walls (zero floating torches!)
         BlockPos[] tPos = {
                 new BlockPos(-3, y0 + 2, -2), new BlockPos(3, y0 + 2, -2),
                 new BlockPos(-3, y0 + 2, 4), new BlockPos(2, y0 + 2, 4),
-                new BlockPos(-1, y0 + 1, -4)
+                new BlockPos(-1, y0 + 1, -4), new BlockPos(1, y0 + 1, -4)
         };
-        for (BlockPos tp : tPos) {
-            dim.setBlock(tp, Blocks.TORCH.defaultBlockState(), 3);
-            s.torches.add(tp);
+        Direction[] tFacings = {
+                Direction.EAST, Direction.WEST,
+                Direction.EAST, Direction.NORTH,
+                Direction.NORTH, Direction.NORTH
+        };
+        for (int i = 0; i < tPos.length; i++) {
+            dim.setBlock(tPos[i], Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, tFacings[i]), 3);
+            s.torches.add(tPos[i]);
         }
+        // Hanging ceiling lantern inside the living room (attached to y0+5 roof)
+        dim.setBlock(new BlockPos(0, y0 + 4, 1), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
         // Empty bowl on floor beside the dog
         ItemEntity bowl = new ItemEntity(dim, -1.2, y0 + 0.1, 0.8, new ItemStack(Items.BOWL));
         bowl.setPickUpDelay(32767);
@@ -337,16 +349,26 @@ public final class DimensionEventController {
         for (int x = 0; x <= 12; x++) dim.setBlock(new BlockPos(x, y0, 21), Blocks.WATER.defaultBlockState(), 3);
         for (int z = 21; z <= 44; z++) dim.setBlock(new BlockPos(12, y0, z), Blocks.WATER.defaultBlockState(), 3);
 
-        // Sputtering redstone lamps down the ceiling that pop out one by one!
+        // Sputtering redstone lamps down the ceiling that pop out slowly over ~2 minutes!
         BlockPos[] lampList = {
-                new BlockPos(0, y0 + 3, 6), new BlockPos(0, y0 + 3, 14),
-                new BlockPos(4, y0 + 3, 21), new BlockPos(10, y0 + 3, 21),
-                new BlockPos(12, y0 + 3, 29), new BlockPos(12, y0 + 3, 37)
+                new BlockPos(0, y0 + 3, 4), new BlockPos(0, y0 + 3, 10),
+                new BlockPos(0, y0 + 3, 16), new BlockPos(3, y0 + 3, 21),
+                new BlockPos(9, y0 + 3, 21), new BlockPos(12, y0 + 3, 27),
+                new BlockPos(12, y0 + 3, 33), new BlockPos(12, y0 + 3, 39)
         };
         for (BlockPos lp : lampList) {
             dim.setBlock(lp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true), 3);
             dim.setBlock(lp.above(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
             s.lamps.add(lp);
+        }
+        // Subtle diegetic floor-edge soul lanterns sitting solidly on mossy cobble so walls & water stay legible even after lamps pop
+        BlockPos[] guideLanterns = {
+                new BlockPos(-1, y0, 7), new BlockPos(1, y0, 15),
+                new BlockPos(6, y0, 20), new BlockPos(11, y0, 26),
+                new BlockPos(13, y0, 34), new BlockPos(11, y0, 41)
+        };
+        for (BlockPos gl : guideLanterns) {
+            dim.setBlock(gl, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
         }
 
         // Single dimly glowing wooden oak exit door at (12, y0+1, 46)
@@ -418,24 +440,30 @@ public final class DimensionEventController {
         Session s = new Session();
         s.kind = "before_loaded";
 
-        for (var e : dim.getEntitiesOfClass(BlankPlayerEntity.class, new AABB(-30, 50, -10, 30, 85, 65))) e.discard();
+        for (var e : dim.getEntitiesOfClass(BlankPlayerEntity.class, new AABB(-35, 50, -10, 35, 85, 100))) e.discard();
 
-        // Build lonely razor-flat 3x48 strip of classic Alpha neon-green grass at Y=64
-        for (int z = 0; z < 48; z++) {
+        // Build lonely razor-flat 3x84 strip of classic Alpha neon-green grass at Y=64 (~90-150s tense crossing)
+        for (int z = 0; z < 84; z++) {
             for (int x = -1; x <= 1; x++) {
                 dim.setBlock(new BlockPos(x, y0 - 1, z), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
                 dim.setBlock(new BlockPos(x, y0, z), Blocks.AIR.defaultBlockState(), 3);
                 dim.setBlock(new BlockPos(x, y0 + 1, z), Blocks.AIR.defaultBlockState(), 3);
             }
         }
-        // Lone freestanding oak door at the far end (0, y0, 46)
-        dim.setBlock(new BlockPos(0, y0, 46), Blocks.OAK_DOOR.defaultBlockState()
+        // Subtle warm lantern posts solidly mounted on oak fences along bridge edges (cleared cleanly as bridge collapses)
+        int[][] lanternPosts = {{-1, 16}, {1, 34}, {-1, 52}, {1, 70}};
+        for (int[] lp : lanternPosts) {
+            dim.setBlock(new BlockPos(lp[0], y0, lp[1]), Blocks.OAK_FENCE.defaultBlockState(), 3);
+            dim.setBlock(new BlockPos(lp[0], y0 + 1, lp[1]), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
+        }
+        // Lone freestanding oak door at the far end (0, y0, 82)
+        dim.setBlock(new BlockPos(0, y0, 82), Blocks.OAK_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
-        dim.setBlock(new BlockPos(0, y0 + 1, 46), Blocks.OAK_DOOR.defaultBlockState()
+        dim.setBlock(new BlockPos(0, y0 + 1, 82), Blocks.OAK_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
 
-        // 4 motionless Steve-skinned BLANK_PLAYER silhouettes on isolated 1x1 dirt pillars staring across the void
-        int[][] pillars = {{-7, 10}, {8, 19}, {-9, 29}, {7, 38}};
+        // 6 motionless Steve-skinned BLANK_PLAYER silhouettes on isolated 1x1 dirt pillars staring across the void
+        int[][] pillars = {{-7, 12}, {8, 24}, {-9, 37}, {7, 50}, {-8, 63}, {8, 74}};
         for (int[] pl : pillars) {
             dim.setBlock(new BlockPos(pl[0], y0 - 1, pl[1]), Blocks.DIRT.defaultBlockState(), 3);
             BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(dim);
@@ -446,10 +474,11 @@ public final class DimensionEventController {
             }
         }
 
-        // Half-cut starter house hanging disconnected across the gap
+        // Half-cut starter houses hanging disconnected across the gap
         for (int dx = 0; dx <= 4; dx++) for (int dy = 0; dy <= 3; dy++) {
             dim.setBlock(new BlockPos(-14 + dx, y0 + dy, 22), Blocks.OAK_PLANKS.defaultBlockState(), 3);
-            dim.setBlock(new BlockPos(11 + dx, y0 + 2 + dy, 33), Blocks.COBBLESTONE.defaultBlockState(), 3);
+            dim.setBlock(new BlockPos(11 + dx, y0 + 2 + dy, 44), Blocks.COBBLESTONE.defaultBlockState(), 3);
+            dim.setBlock(new BlockPos(-13 + dx, y0 + 1 + dy, 66), Blocks.OAK_PLANKS.defaultBlockState(), 3);
         }
 
         DimensionTransition tr = new DimensionTransition(dim, new Vec3(0.5, y0, 1.5), Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING);
@@ -505,9 +534,15 @@ public final class DimensionEventController {
             return;
         }
 
-        // Fog loop outside if player tries to sprint away from the house
+        // Fog loop outside if player tries to leave before saying goodbye; once rewarded, stepping out past gate gently returns home!
         double distFromCenter = Math.hypot(player.getX() - 0.5, player.getZ() - 1.0);
-        if (distFromCenter > 13.0) {
+        if (distFromCenter > 12.8) {
+            if (s.rewardGranted) {
+                SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.7f, 0.94f);
+                StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 115, 0.0f);
+                returnToOrigin(player, false);
+                return;
+            }
             player.teleportTo(0.5, 1.0, -7.5);
             StillHereNetworking.sendViewport(player, "the fog won't let you leave without saying goodbye.", 0xDDD6CC, 0, 75, 0.5f);
             return;
@@ -515,28 +550,33 @@ public final class DimensionEventController {
 
         // Check proximity to the sitting dog at (0.5, 1, 1.0)
         double distDog = player.position().distanceTo(new Vec3(0.5, 1.0, 1.0));
-        if (distDog < 5.0) {
+        if (distDog < 5.5) {
             if (!s.shownDogText1) {
                 s.shownDogText1 = true;
                 SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.9f, 1.0f);
                 StillHereNetworking.sendViewport(player, "HE NEVER MOVED.", 0xF5EDE2, 0, 95, 0.2f);
             }
-            if (s.peacefulTicks == 55 && !s.shownDogText2) {
+            if (s.peacefulTicks == 150 && !s.shownDogText2) {
                 s.shownDogText2 = true;
                 StillHereNetworking.sendViewport(player, "YOU LEFT HIM SITTING HERE.", 0xFFE0D0, 0, 100, 0.3f);
             }
+            if (s.peacefulTicks == 320 && !s.shownDogText3) {
+                s.shownDogText3 = true;
+                StillHereNetworking.sendViewport(player, "he still listens for footsteps on the porch.", 0xF5E6D8, 0, 105, 0.0f);
+            }
             s.peacefulTicks++;
 
-            // Also accelerate peaceful completion if player drops food/bone near the dog
+            // Dropping food/bone near the dog gently accelerates the keepsake moment
             boolean droppedFood = !level.getEntitiesOfClass(ItemEntity.class, new AABB(-2, 0, -1, 3, 3, 3),
                     ie -> ie.getItem().is(Items.BONE) || ie.getItem().is(Items.BEEF) || ie.getItem().is(Items.COOKED_BEEF)
                             || ie.getItem().is(Items.PORKCHOP) || ie.getItem().is(Items.COOKED_PORKCHOP) || ie.getItem().is(Items.BREAD)).isEmpty();
-            if (droppedFood && s.peacefulTicks < 130) {
-                s.peacefulTicks = 135;
+            if (droppedFood && s.peacefulTicks < 400) {
+                s.peacefulTicks = 410;
             }
 
-            // Peaceful path completion (~8s = 160 ticks)
-            if (s.peacefulTicks >= 160) {
+            // Reward peaceful stillness (~22s = 440 ticks) while letting the player linger peacefully (~60-110s)!
+            if (!s.rewardGranted && s.peacefulTicks >= 440) {
+                s.rewardGranted = true;
                 data.addGuilt(-8.0, null);
                 data.addAche(10.0);
                 ItemStack gift = new ItemStack(com.stillhere.core.ModItems.KEEPSAKE_STILL_WAITING.get());
@@ -544,10 +584,33 @@ public final class DimensionEventController {
                     player.drop(gift, false);
                 }
                 com.stillhere.core.AdvancementHelper.checkRealmMilestones(player, data);
-                SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.8f, 0.92f);
-                StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 115, 0.0f);
-                returnToOrigin(player, false);
+                SoundDirector.playSfx(player, ModSounds.SFX_WARM_CHIME.get(), 0.75f, 0.96f);
+                StillHereNetworking.sendViewport(player, "stay as long as you want. walk to the fence or sneak 3s to leave.", 0xF5EFE6, 3, 120, 0.0f);
             }
+        }
+
+        // Player-paced exit after keepsake earned (sneak 3s) OR gentle automatic fade home at ~100s (2000 ticks)
+        if (s.rewardGranted) {
+            if (player.isShiftKeyDown()) {
+                s.sneakExitTicks++;
+                if (s.sneakExitTicks >= 60) {
+                    SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.75f, 0.92f);
+                    StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 115, 0.0f);
+                    returnToOrigin(player, false);
+                    return;
+                }
+            } else {
+                s.sneakExitTicks = 0;
+            }
+        }
+        if (s.ticks >= 2000) {
+            if (!s.rewardGranted) {
+                data.addGuilt(-5.0, null);
+                data.addAche(8.0);
+            }
+            SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.8f, 0.92f);
+            StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 115, 0.0f);
+            returnToOrigin(player, false);
         }
     }
 
@@ -588,41 +651,45 @@ public final class DimensionEventController {
             return;
         }
 
-        // Dramatic text & lamp pop-out sequence
-        if (s.ticks == 40) {
+        // Dramatic text & slower lamp pop-out cadence across ~150s hunt duration
+        if (s.ticks == 80) {
             SoundDirector.playSfx(player, ModSounds.SFX_SPRINT_STEPS.get(), 0.8f, 0.85f);
-            StillHereNetworking.sendViewport(player, "HEAR THAT?", 0xFFDDDD, 0, 55, 2.5f);
-        } else if (s.ticks == 140) {
-            StillHereNetworking.sendViewport(player, "DON'T BLINK", 0xFFFFFF, 0, 55, 3.5f);
-        } else if (s.ticks == 260) {
-            StillHereNetworking.sendViewport(player, "NO ONE CAN HEAR YOU DOWN HERE.", 0xFF6666, 0, 75, 4.0f);
+            StillHereNetworking.sendViewport(player, "HEAR THAT?", 0xFFDDDD, 0, 65, 2.2f);
+        } else if (s.ticks == 420) {
+            StillHereNetworking.sendViewport(player, "DON'T BLINK", 0xFFFFFF, 0, 65, 3.0f);
+        } else if (s.ticks == 960) {
+            StillHereNetworking.sendViewport(player, "NO ONE CAN HEAR YOU DOWN HERE.", 0xFF6666, 0, 80, 3.8f);
+        } else if (s.ticks == 1680) {
+            SoundDirector.playSfx(player, ModSounds.SFX_HEAVY_BREATH.get(), 0.95f, 0.78f);
+            StillHereNetworking.sendViewport(player, "THE DOOR IS FURTHER THAN YOU REMEMBERED.", 0xFF9999, 0, 80, 4.0f);
         }
 
-        // Pop redstone lamps out one by one straight down the hallway
-        if (s.ticks % 110 == 60 && s.poppedLamps < s.lamps.size()) {
+        // Pop redstone lamps slowly one by one every 16s (320 ticks) over ~128s
+        if (s.ticks >= 180 && (s.ticks - 180) % 320 == 0 && s.poppedLamps < s.lamps.size()) {
             BlockPos lp = s.lamps.get(s.poppedLamps++);
             level.setBlock(lp.above(), Blocks.STONE_BRICKS.defaultBlockState(), 3);
             level.setBlock(lp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false), 3);
             SoundDirector.playSfx(player, ModSounds.SFX_LIGHTBULB_POP.get(), 1.1f, 0.82f);
         }
 
-        // Hunt player slowly with NULL_CHUNK; catch or 55s timeout triggers ambush
-        boolean caught = s.ticks >= 1100;
+        // Stalking NULL_CHUNK hunt; catch or 150s (3000 ticks) timeout triggers jumpscare ambush
+        boolean caught = s.ticks >= 3000;
         if (!caught && s.hunterUuid != null) {
             var ent = level.getEntity(s.hunterUuid);
             if (ent instanceof NullChunkEntity nc) {
-                if (s.ticks % 20 == 0) {
+                if (s.ticks > 100 && s.ticks % 28 == 0) {
                     Vec3 dir = player.position().subtract(nc.position());
-                    if (dir.length() > 2.3) {
-                        Vec3 step = dir.normalize().scale(1.35);
+                    if (dir.length() > 2.2) {
+                        Vec3 step = dir.normalize().scale(0.95);
                         nc.setPos(nc.getX() + step.x, nc.getY(), nc.getZ() + step.z);
                     }
                 }
-                if (nc.distanceTo(player) < 2.3) caught = true;
+                if (nc.distanceTo(player) < 2.2) caught = true;
             }
         }
 
         if (caught) {
+            StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "null_chunk", 18);
             boolean killed = LethalityEngine.resolveCatch(
                     player, LethalityEngine.LEFT_IN_DARK, false, false,
                     "SOMETHING DRAGGED YOU OUT OF THE DARK.");
@@ -635,8 +702,8 @@ public final class DimensionEventController {
     }
 
     private static void tickBeforeLoaded(ServerLevel level, ServerPlayer player, StillHereSavedData data, Session s) {
-        // Reached freestanding oak door at Z >= 45 -> bright white glare & clean return!
-        if (player.getZ() >= 44.5) {
+        // Reached freestanding oak door at Z >= 80.5 -> bright white glare & clean return!
+        if (player.getZ() >= 80.5) {
             StillHereNetworking.syncStateWithTransient(player, data, 0, 3, 1.0f, 18, false, 0, 0, 0, false);
             StillHereNetworking.sendViewport(player, "YOU WEREN'T SUPPOSED TO SEE HOW LITTLE WAS LEFT.", 0xFFFFFF, 0, 105, 1.8f);
             SoundDirector.playSfx(player, ModSounds.SFX_SNAP_BOOM.get(), 0.9f, 1.1f);
@@ -644,19 +711,27 @@ public final class DimensionEventController {
             return;
         }
 
-        // Grass blocks behind your heels vanish one by one into void every 10 ticks!
-        if (s.ticks > 35 && s.ticks % 10 == 0 && s.vanishedZ < 45) {
+        // Slower, tenser collapse behind heels (~120s crossing: 1 row every 28 ticks after 6s grace!)
+        if (s.ticks > 120 && s.ticks % 28 == 0 && s.vanishedZ < 81) {
             s.vanishedZ++;
             for (int x = -1; x <= 1; x++) {
+                // Clear any lantern/fence above before removing grass so nothing ever floats!
+                level.setBlock(new BlockPos(x, 65, s.vanishedZ), Blocks.AIR.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(x, 64, s.vanishedZ), Blocks.AIR.defaultBlockState(), 3);
                 level.setBlock(new BlockPos(x, 63, s.vanishedZ), Blocks.AIR.defaultBlockState(), 3);
             }
-            if (s.vanishedZ % 6 == 0) {
+            if (s.vanishedZ % 8 == 0) {
                 SoundDirector.playSfx(player, ModSounds.SFX_TAPE_SKIP.get(), 0.65f, 0.8f);
             }
         }
+        if (s.ticks == 600) {
+            StillHereNetworking.sendViewport(player, "DON'T LOOK DOWN.", 0xDCEEFF, 0, 75, 1.5f);
+        } else if (s.ticks == 1400) {
+            StillHereNetworking.sendViewport(player, "THE CHUNKS BEHIND YOU ARE GONE.", 0xFFE2E2, 0, 80, 2.2f);
+        }
 
-        // Fell into the void or hesitated until floor ran out
-        if (player.getY() < 52.0) {
+        // Fell into the void or 145s timeout cap
+        if (player.getY() < 52.0 || s.ticks >= 2900) {
             boolean killed = LethalityEngine.resolveCatch(
                     player, LethalityEngine.FORGOT_WAY_BACK, false, true,
                     "YOU FELL BEFORE THE WORLD FINISHED LOADING.");

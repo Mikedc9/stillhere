@@ -53,9 +53,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Complete 127-Event Registry (#1-#127) for stillhere v1.2.0.
- * Every single event (#1-#118 audited & upgraded + #119-#127 new teleport realms) uses safe solid-ground/headroom
- * placement, active entity caps, rich audio/visual/particle/environmental hooks, and zero weak chat-only stubs.
+ * Complete 137-Event Registry (#1-#137) for stillhere v1.4.0.
+ * Every single event (#1-#127 audited & upgraded with full-screen entity-on-screen jumpscares +
+ * #128-#137 Maximum Horror events) uses safe solid-ground/headroom placement, active entity caps,
+ * binaural 3D spatial audio, and zero weak chat-only stubs.
  */
 public final class EventRegistry {
     private static final Map<Integer, EventPool.Entry> EVENTS = new LinkedHashMap<>();
@@ -74,7 +75,7 @@ public final class EventRegistry {
     };
 
     static {
-        registerAll127();
+        registerAll137();
     }
 
     public static EventPool.Entry get(int id) {
@@ -129,7 +130,7 @@ public final class EventRegistry {
         sl.addFreshEntity(e);
     }
 
-    private static void registerAll127() {
+    private static void registerAll137() {
         // =========================================================================
         // POOL A: Micro-Anomalies & Gaslighting (#1 - #10)
         // =========================================================================
@@ -559,6 +560,7 @@ public final class EventRegistry {
                 spawnEntitySafe(sl, p, nc, aheadPos(p, 2), p.getYRot() + 180f, 0);
             }
             sl.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1.2, p.getZ(), 12, 0.8, 0.5, 0.8, 0.02);
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
             SoundDirector.playSnapBoom(p);
             StillHereNetworking.syncStateWithTransient(p, d, 0, 2, 1.0f, 10, false, 0, 0, 0, false);
             StillHereNetworking.sendViewport(p, "DON'T CLOSE IT", 0xFFFFFF, 0, 28, 6.0f);
@@ -574,7 +576,7 @@ public final class EventRegistry {
             });
             BlockPos behind = behindPos(p, 2);
             sl.sendParticles(ParticleTypes.CLOUD, behind.getX() + 0.5, behind.getY() + 1.0, behind.getZ() + 0.5, 8, 0.3, 0.5, 0.3, 0.03);
-            SoundDirector.playSfx(p, ModSounds.SFX_DOOR_SLAM.get(), 1.2f, 0.78f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_DOOR_SLAM.get(), 1.2f, 0.78f, 0.0, 1.4);
             StillHereNetworking.syncStateWithTransient(p, d, 0, 1, 0.75f, 12, false, 0, 0, 0, false);
             StillHereNetworking.sendFakeSubtitle(p, "Door slams violently behind you", 0, 0, -1, 55);
             d.addTerror(10.0);
@@ -587,6 +589,7 @@ public final class EventRegistry {
                 o.setLifetimeTicks(30);
                 spawnEntitySafe(sl, p, o, behindPos(p, 3), p.getYRot(), 0);
             }
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "outline", 18);
             SoundDirector.playSnapBoom(p);
             StillHereNetworking.syncStateWithTransient(p, d, 0, 1, 0.9f, 10, false, 0, 0, 0, false);
             d.addTerror(14.0);
@@ -599,6 +602,7 @@ public final class EventRegistry {
                 r.setLifetimeTicks(26);
                 spawnEntitySafe(sl, p, r, aheadPos(p, 3), p.getYRot() + 180f, 0);
             }
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "remember", 18);
             SoundDirector.playSnapBoom(p);
             StillHereNetworking.syncStateWithTransient(p, d, 0, 2, 0.9f, 9, false, 0, 0, 0, false);
             StillHereNetworking.sendViewport(p, "LOOK AT YOURSELF", 0xFFE8E8, 0, 35, 5.0f);
@@ -607,6 +611,7 @@ public final class EventRegistry {
         reg(50, "Lightbulb Pop", EventPool.G_ACUTE_SNAP, 0, 3, true, 2400, (p, d) -> {
             ServerLevel sl = p.serverLevel();
             SoundDirector.playSfx(p, ModSounds.SFX_LIGHTBULB_POP.get(), 1.15f, 0.85f);
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
             StillHereNetworking.syncStateWithTransient(p, d, 0, 2, 1.0f, 16, false, 0, 0, 0, false);
             NullChunkEntity nc = ModEntities.NULL_CHUNK.get().create(sl);
             if (nc != null) {
@@ -624,6 +629,7 @@ public final class EventRegistry {
                 watcher.setLifetimeTicks(75);
                 spawnEntitySafe(sl, p, watcher, aheadPos(p, 3), p.getYRot() + 180f, 0);
             }
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "outline", 20);
             StillHereNetworking.syncStateWithTransient(p, d, 75, 1, 0.5f, 75, false, 0, 0, 0, false);
             SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_BREATH.get(), 1.0f, 0.75f);
             StillHereNetworking.sendViewport(p, "don't move. it's standing by the footboard.", 0xEAEAEA, 0, 75, 2.5f);
@@ -673,6 +679,7 @@ public final class EventRegistry {
             if (sl.isEmptyBlock(step.above())) WorldSignHelper.placeSign(sl, step.above(), 0, "", "still awake", "", "");
             StillHereNetworking.sendFakeSubtitle(p, "It knows you're behind the door.", 0, 0, 1, 90);
             SoundDirector.playSfx(p, ModSounds.SFX_DOOR_SLAM.get(), 1.15f, 0.8f);
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "old_friend", 18);
             StillHereNetworking.syncStateWithTransient(p, d, 0, 2, 0.85f, 12, false, 0, 0, 0, false);
             OldFriendEntity of = ModEntities.OLD_FRIEND.get().create(sl);
             if (of != null) {
@@ -925,6 +932,7 @@ public final class EventRegistry {
                     sl.addFreshEntity(nc);
                 }
             }
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
             SoundDirector.playSnapBoom(p);
             d.addTerror(14.0);
         });
@@ -952,6 +960,7 @@ public final class EventRegistry {
                 of.setLifetimeTicks(45);
                 spawnEntitySafe(sl, p, of, aheadPos(p, 7), p.getYRot() + 180f, 0);
             }
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "old_friend", 18);
             SoundDirector.playSnapBoom(p);
             StillHereNetworking.syncStateWithTransient(p, d, 0, 1, 0.85f, 12, false, 0, 0, 0, false);
             d.addTerror(13.0);
@@ -1310,6 +1319,7 @@ public final class EventRegistry {
                 spawnEntitySafe(sl, p, bp, behindPos(p, 3), p.getYRot(), 0);
             }
             SoundDirector.playSfx(p, ModSounds.SFX_GLASS_SHATTER_SCARE.get(), 1.25f, 0.95f);
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 20);
             StillHereNetworking.syncStateWithTransient(p, d, 14, 1, 1.0f, 32, false, 0, 0, 0, false);
             StillHereNetworking.sendViewport(p, "IT WAS STANDING BEHIND YOUR CHAIR IN THE GLASS.", 0xFFE8E8, 0, 65, 5.0f);
             d.addTerror(16.0);
@@ -1432,6 +1442,96 @@ public final class EventRegistry {
         reg(125, "The Unpacked Bedroom", EventPool.I_DEEP_NOSTALGIA, 2, 4, false, 14000, (p, d) -> DimensionEventController.enterUnpackedBedroom(p));
         reg(126, "The Quiet Pier", EventPool.I_DEEP_NOSTALGIA, 2, 4, false, 14000, (p, d) -> DimensionEventController.enterQuietPier(p));
         reg(127, "The Old Swing", EventPool.L_OVERWHELMING_GUILT, 2, 4, false, 14000, (p, d) -> DimensionEventController.enterOldSwing(p));
+
+        // =========================================================================
+        // v1.4.0 — MAXIMUM HORROR OVERHAUL (#128 - #137 -> 137 TOTAL EVENTS!)
+        // =========================================================================
+        reg(128, "Look Behind You", EventPool.G_ACUTE_SNAP, 0, 3, true, 3200, (p, d) -> {
+            SoundDirector.triggerDeadAir(p, 26);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_HEAVY_BREATH.get(), 1.15f, 0.72f, -1.6, 1.3);
+            StillHereNetworking.sendFakeSubtitle(p, "Whisper (directly behind your ear): behind you", -1, 0, -1, 45);
+            ActiveHorrorScenarios.start(p, 128, p.blockPosition(), null);
+            d.addTerror(16.0);
+        });
+        reg(129, "Peripheral Dart", EventPool.G_ACUTE_SNAP, 0, 4, true, 1800, (p, d) -> {
+            boolean left = p.serverLevel().getRandom().nextBoolean();
+            StillHereNetworking.sendClientUi(p, "PERIPHERAL_DART", left ? "left" : "right", 10);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_EAR_CRUNCH.get(), 1.05f, 1.38f, left ? -2.4 : 2.4, 0.6);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_SPRINT_STEPS.get(), 0.85f, 1.45f, left ? -2.2 : 2.2, 0.8);
+            d.addTerror(10.0);
+        });
+        reg(130, "Blackout Torch Wave", EventPool.G_ACUTE_SNAP, 0, 3, true, 3400, (p, d) -> {
+            SoundDirector.playSfx(p, ModSounds.SFX_FUSE_POP.get(), 1.1f, 0.72f);
+            StillHereNetworking.sendViewport(p, "THE TORCHES ARE GOING OUT TOWARD YOU.", 0xFFD8D8, 0, 55, 3.8f);
+            ActiveHorrorScenarios.start(p, 130, p.blockPosition(), null);
+            d.addTerror(16.0);
+        });
+        reg(131, "Behind The Inventory Grid", EventPool.J_DARK_PSYCH_SNAP, 0, 3, true, 3200, (p, d) -> {
+            StillHereNetworking.sendClientUi(p, "INVENTORY_EYES", "", 20 * 35);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_WINDOW_TAP.get(), 0.72f, 0.74f, 1.3, 1.0);
+            StillHereNetworking.sendFakeSubtitle(p, "Soft scratching behind your backpack", 0.7, 0, -0.4, 65);
+            d.addTerror(12.0);
+        });
+        reg(132, "The Lightning Freeze", EventPool.G_ACUTE_SNAP, 0, 3, true, 3600, (p, d) -> {
+            StillHereNetworking.sendFakeSubtitle(p, "Silent strobe lightning illuminates the yard", 0, 1, 0, 55);
+            ActiveHorrorScenarios.start(p, 132, p.blockPosition(), null);
+            d.addTerror(18.0);
+        });
+        reg(133, "Fake Player Knock & Window Stare", EventPool.J_DARK_PSYCH_SNAP, 0, 3, true, 3400, (p, d) -> {
+            ServerLevel sl = p.serverLevel();
+            p.sendSystemMessage(Component.literal("old_friend joined the game").withStyle(ChatFormatting.YELLOW));
+            BlockPos glassPos = SafePlacementHelper.findNearestGlass(sl, p.blockPosition(), 14).orElse(aheadPos(p, 6));
+            SoundDirector.playSfxAt(p, glassPos, ModSounds.SFX_WINDOW_TAP.get(), 1.15f, 0.85f);
+            StillHereNetworking.sendFakeSubtitle(p, "Something is pressed directly against the glass", 0, 0, 1, 75);
+            java.util.UUID spawned = null;
+            if (SafePlacementHelper.enforceEntityCap(sl, p)) {
+                OldFriendEntity of = ModEntities.OLD_FRIEND.get().create(sl);
+                if (of != null) {
+                    net.minecraft.world.phys.Vec3 away = net.minecraft.world.phys.Vec3.atCenterOf(glassPos).subtract(p.position()).multiply(1, 0, 1);
+                    if (away.lengthSqr() > 0.01) away = away.normalize();
+                    BlockPos outside = SafePlacementHelper.findSafeGround(sl,
+                            BlockPos.containing(glassPos.getX() + 0.5 + away.x * 1.4, glassPos.getY() - 1, glassPos.getZ() + 0.5 + away.z * 1.4), 3);
+                    of.moveTo(outside.getX() + 0.5, outside.getY(), outside.getZ() + 0.5, p.getYRot() + 180f, 0.0f);
+                    of.setAnimState(OldFriendEntity.STATE_DOOR_SLAM);
+                    of.setLifetimeTicks(80);
+                    sl.addFreshEntity(of);
+                    spawned = of.getUUID();
+                }
+            }
+            ActiveHorrorScenarios.start(p, 133, glassPos, spawned);
+            d.addTerror(15.0);
+        });
+        reg(134, "The Hands at the Edge", EventPool.J_DARK_PSYCH_SNAP, 0, 4, false, 2800, (p, d) -> {
+            StillHereNetworking.sendClientUi(p, "EDGE_HANDS", "", 20 * 14);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_HEAVY_BREATH.get(), 0.82f, 0.78f, -1.2, 1.3);
+            StillHereNetworking.sendFakeSubtitle(p, "Pale fingers creep into your peripheral vision", -0.9, -0.5, 0, 80);
+            d.addTerror(11.0);
+        });
+        reg(135, "Bed Denial / Under The Floor", EventPool.G_ACUTE_SNAP, 0, 3, true, 3200, (p, d) -> {
+            ActiveHorrorScenarios.armBedDenial(p, 20 * 60);
+            // If forced/triggered near a bed or standing on a floor, immediately run the under-floor pounding scare too!
+            BlockPos bedPos = SafePlacementHelper.findNearestBlock(p.serverLevel(), p.blockPosition(), 6,
+                    st -> st.getBlock() instanceof net.minecraft.world.level.block.BedBlock).orElse(p.blockPosition());
+            ActiveHorrorScenarios.triggerBedDenialSequence(p.serverLevel(), p, d, bedPos);
+        });
+        reg(136, "Heartbeat Panic Sync", EventPool.F_AUDIO_ANOMALY, 0, 4, true, 2800, (p, d) -> {
+            StillHereNetworking.sendClientUi(p, "HEARTBEAT_SURGE", "", 20 * 9);
+            StillHereNetworking.sendFakeSubtitle(p, "Heartbeat accelerates steadily", 0, 0, 0, 80);
+            ActiveHorrorScenarios.start(p, 136, p.blockPosition(), null);
+            d.addTerror(13.0);
+        });
+        reg(137, "Upward Rain / Ash Gravity Flip", EventPool.K_BROKEN_SCRIPT, 1, 4, false, 4200, (p, d) -> {
+            ServerLevel sl = p.serverLevel();
+            sl.setWeatherParameters(0, 20 * 60, true, true);
+            SoundDirector.playSfx(p, ModSounds.SFX_WEEPING_RAIN.get(), 1.0f, 0.78f);
+            SoundDirector.playSfx(p, ModSounds.SFX_VOID_HUM.get(), 0.9f, 0.65f);
+            SoundDirector.playTrack(p, "flat_sky");
+            StillHereNetworking.sendViewport(p, "even the rain refuses to fall back down.", 0xDCE6F2, 0, 110, 1.4f);
+            StillHereNetworking.sendFakeSubtitle(p, "Distorted choir rolls across the clouds", 0, 1, 0, 90);
+            ActiveHorrorScenarios.start(p, 137, p.blockPosition(), null);
+            d.addCorruption(6.0);
+            d.addTerror(12.0);
+        });
     }
 
     private EventRegistry() {

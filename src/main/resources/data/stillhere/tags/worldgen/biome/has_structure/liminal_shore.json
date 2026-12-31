@@ -1,10 +1,12 @@
 {
   "values": [
-    "minecraft:beach",
-    "minecraft:river",
-    "minecraft:swamp",
-    "minecraft:ocean",
-    "minecraft:lukewarm_ocean",
-    "minecraft:cold_ocean"
+    "minecraft:plains",
+    "minecraft:meadow",
+    "minecraft:windswept_hills",
+    "minecraft:windswept_gravelly_hills",
+    "minecraft:savanna",
+    "minecraft:savanna_plateau",
+    "minecraft:birch_forest",
+    "minecraft:taiga"
   ]
 }

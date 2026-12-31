@@ -32,9 +32,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -70,6 +72,8 @@ public final class ExtendedRealmsController {
         int ticks = 0;
         int stage = 0;
         int peacefulTicks = 0;
+        boolean rewardGranted = false;
+        int sneakExitTicks = 0;
         boolean jumpscareArmed = false;
         int jumpscareCountdown = 0;
         boolean provoked = false;
@@ -122,13 +126,13 @@ public final class ExtendedRealmsController {
 
         int y0 = 1;
         RealmSession s = new RealmSession("narrow_hall");
-        clearAreaEntities(dim, new AABB(-10, -2, -4, 12, 12, 54));
+        clearAreaEntities(dim, new AABB(-10, -2, -4, 12, 12, 84));
 
-        // Build cramped 2-wide (x=0..1), 2.5-block-high concrete/smooth-stone corridor from z=0..46
-        for (int z = -1; z <= 47; z++) {
+        // Build cramped 2-wide (x=0..1), 2.5-block-high concrete/smooth-stone corridor from z=0..76 (~75-120s dread walk!)
+        for (int z = -1; z <= 77; z++) {
             for (int x = -1; x <= 2; x++) {
                 for (int y = y0 - 1; y <= y0 + 3; y++) {
-                    boolean shell = x == -1 || x == 2 || y == y0 - 1 || y == y0 + 3 || z == -1 || z == 47;
+                    boolean shell = x == -1 || x == 2 || y == y0 - 1 || y == y0 + 3 || z == -1 || z == 77;
                     if (shell) {
                         BlockState st = (y == y0 - 1) ? Blocks.SMOOTH_STONE.defaultBlockState() : Blocks.GRAY_CONCRETE.defaultBlockState();
                         dim.setBlock(new BlockPos(x, y, z), st, 3);
@@ -138,19 +142,26 @@ public final class ExtendedRealmsController {
                 }
             }
             // Low top slab ceiling along edges for 2.5-block claustrophobia
-            if (z >= 0 && z <= 45) {
+            if (z >= 0 && z <= 75) {
                 dim.setBlock(new BlockPos(0, y0 + 2, z), Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP), 3);
                 dim.setBlock(new BlockPos(1, y0 + 2, z), Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP), 3);
             }
-            // Repeating flicker_lamp ceiling blocks
-            if (z >= 4 && z <= 42 && z % 6 == 4) {
+            // Subtle recessed floor night-guide glow under glass every 12 blocks so corridor never goes #000000 blind
+            if (z >= 6 && z <= 72 && z % 12 == 6) {
+                dim.setBlock(new BlockPos(0, y0 - 2, z), Blocks.SEA_LANTERN.defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(0, y0 - 1, z), Blocks.GRAY_STAINED_GLASS.defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(1, y0 - 2, z), Blocks.GLOWSTONE.defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(1, y0 - 1, z), Blocks.GRAY_STAINED_GLASS.defaultBlockState(), 3);
+            }
+            // Repeating flicker_lamp ceiling blocks (12 lamps popping over ~85s)
+            if (z >= 4 && z <= 72 && z % 6 == 4) {
                 BlockPos lp = new BlockPos(0, y0 + 3, z);
                 dim.setBlock(lp, ModBlocks.FLICKER_LAMP.get().defaultBlockState(), 3);
                 dim.setBlock(new BlockPos(0, y0 + 2, z), Blocks.AIR.defaultBlockState(), 3);
                 s.lamps.add(lp);
             }
             // Fake side doors opening into solid brick/null_glass
-            if (z >= 8 && z <= 38 && z % 10 == 8) {
+            if (z >= 8 && z <= 68 && z % 10 == 8) {
                 int sx = (z % 20 == 8) ? -1 : 2;
                 int backX = (sx == -1) ? -2 : 3;
                 Direction face = (sx == -1) ? Direction.EAST : Direction.WEST;
@@ -162,12 +173,12 @@ public final class ExtendedRealmsController {
                 dim.setBlock(new BlockPos(backX, y0 + 1, z), Blocks.BRICKS.defaultBlockState(), 3);
             }
         }
-        // Farthest faintly glowing oak door at z=46
-        dim.setBlock(new BlockPos(0, y0, 46), Blocks.OAK_DOOR.defaultBlockState()
+        // Farthest faintly glowing oak door at z=76
+        dim.setBlock(new BlockPos(0, y0, 76), Blocks.OAK_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
-        dim.setBlock(new BlockPos(0, y0 + 1, 46), Blocks.OAK_DOOR.defaultBlockState()
+        dim.setBlock(new BlockPos(0, y0 + 1, 76), Blocks.OAK_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
-        dim.setBlock(new BlockPos(1, y0 + 2, 45), Blocks.GLOWSTONE.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(1, y0 + 2, 75), Blocks.GLOWSTONE.defaultBlockState(), 3);
 
         ServerPlayer moved = warpTo(player, dim, 1.0, y0, 1.5, 0.0F, 0.0F, "narrow_hall");
         SESSIONS.put(moved.getUUID(), s);
@@ -209,15 +220,25 @@ public final class ExtendedRealmsController {
                 }
             }
         }
-        // Rusted iron bar pillars, moldy oak barrels/crates, dead furnace, dying warm torches
+        // Solid stone-brick support pillars carrying properly attached wall torches (zero floating!) + ceiling soul lanterns
         int[][] pillars = {{-6, -6}, {6, -6}, {-6, 6}, {6, 6}, {0, -9}, {0, 9}};
         for (int[] pl : pillars) {
             for (int y = y0; y <= y0 + 3; y++) {
-                dim.setBlock(new BlockPos(pl[0], y, pl[1]), Blocks.IRON_BARS.defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(pl[0], y, pl[1]), Blocks.STONE_BRICKS.defaultBlockState(), 3);
             }
-            BlockPos tp = new BlockPos(pl[0], y0 + 2, pl[1] + (pl[1] < 0 ? 1 : -1));
-            dim.setBlock(tp, Blocks.TORCH.defaultBlockState(), 3);
+            int dz = pl[1] < 0 ? 1 : -1;
+            Direction facing = dz > 0 ? Direction.SOUTH : Direction.NORTH;
+            BlockPos tp = new BlockPos(pl[0], y0 + 2, pl[1] + dz);
+            dim.setBlock(tp, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, facing), 3);
             s.lamps.add(tp);
+        }
+        // Subtle hanging soul lanterns attached solidly to ceiling (y0+4) so walls & black-water stay legible after torches fade
+        BlockPos[] ceilingLanterns = {
+                new BlockPos(-10, y0 + 3, 0), new BlockPos(10, y0 + 3, 0),
+                new BlockPos(0, y0 + 3, -4), new BlockPos(0, y0 + 3, 4)
+        };
+        for (BlockPos cl : ceilingLanterns) {
+            dim.setBlock(cl, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
         }
         dim.setBlock(new BlockPos(-4, y0, 3), Blocks.BARREL.defaultBlockState(), 3);
         dim.setBlock(new BlockPos(-4, y0 + 1, 3), Blocks.BARREL.defaultBlockState(), 3);
@@ -245,12 +266,12 @@ public final class ExtendedRealmsController {
 
         int y0 = 1;
         RealmSession s = new RealmSession("attic");
-        clearAreaEntities(dim, new AABB(-10, -2, -4, 10, 12, 34));
+        clearAreaEntities(dim, new AABB(-10, -2, -4, 10, 12, 56));
 
-        // Cramped 1.5-block-high dark oak attic crawlspace (x=-2..2, z=0..26) with upper slab ceiling forcing crouch/crawl!
+        // Cramped 1.5-block-high dark oak attic crawlspace (x=-2..2, z=0..48) forcing crouch/crawl (~75-110s tension!)
         for (int x = -3; x <= 3; x++) {
-            for (int z = -1; z <= 27; z++) {
-                boolean wall = Math.abs(x) == 3 || z == -1 || z == 27;
+            for (int z = -1; z <= 49; z++) {
+                boolean wall = Math.abs(x) == 3 || z == -1 || z == 49;
                 dim.setBlock(new BlockPos(x, y0 - 1, z), Blocks.DARK_OAK_PLANKS.defaultBlockState(), 3);
                 dim.setBlock(new BlockPos(x, y0 + 2, z), Blocks.DARK_OAK_PLANKS.defaultBlockState(), 3);
                 if (wall) {
@@ -258,8 +279,8 @@ public final class ExtendedRealmsController {
                     dim.setBlock(new BlockPos(x, y0 + 1, z), Blocks.DARK_OAK_PLANKS.defaultBlockState(), 3);
                 } else {
                     dim.setBlock(new BlockPos(x, y0, z), Blocks.AIR.defaultBlockState(), 3);
-                    // 1.5-block ceiling via top dark oak slabs + occasional moonlight slit!
-                    if (z % 7 == 3 && x == 0) {
+                    // 1.5-block ceiling via top dark oak slabs + evenly spaced moonlight glass slits!
+                    if (z % 6 == 3 && x == 0) {
                         dim.setBlock(new BlockPos(x, y0 + 1, z), Blocks.AIR.defaultBlockState(), 3);
                         dim.setBlock(new BlockPos(x, y0 + 2, z), Blocks.GLASS.defaultBlockState(), 3);
                     } else {
@@ -268,16 +289,20 @@ public final class ExtendedRealmsController {
                 }
             }
         }
-        // Dusty storage chests & cobwebs along sides
-        for (int z = 5; z <= 20; z += 5) {
+        // Dusty storage chests, cobwebs, and solid floor lanterns every 10 blocks for readable low-light horror
+        for (int z = 5; z <= 42; z += 5) {
             dim.setBlock(new BlockPos(-2, y0, z), Blocks.BARREL.defaultBlockState(), 3);
             dim.setBlock(new BlockPos(2, y0, z + 2), Blocks.COBWEB.defaultBlockState(), 3);
         }
-        // Glowing floor trapdoor exit at (0, y0-1, 24)
-        dim.setBlock(new BlockPos(0, y0 - 2, 24), Blocks.GLOWSTONE.defaultBlockState(), 3);
-        dim.setBlock(new BlockPos(0, y0 - 1, 24), Blocks.OAK_TRAPDOOR.defaultBlockState()
+        int[][] floorLanterns = {{-2, 8}, {2, 18}, {-2, 28}, {2, 38}};
+        for (int[] fl : floorLanterns) {
+            dim.setBlock(new BlockPos(fl[0], y0, fl[1]), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
+        }
+        // Glowing floor trapdoor exit at (0, y0-1, 46)
+        dim.setBlock(new BlockPos(0, y0 - 2, 46), Blocks.GLOWSTONE.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(0, y0 - 1, 46), Blocks.OAK_TRAPDOOR.defaultBlockState()
                 .setValue(TrapDoorBlock.OPEN, false), 3);
-        dim.setBlock(new BlockPos(0, y0, 25), Blocks.LANTERN.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(0, y0, 47), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
 
         ServerPlayer moved = warpTo(player, dim, 0.5, y0, 1.5, 0.0F, 0.0F, "attic");
         SESSIONS.put(moved.getUUID(), s);
@@ -324,8 +349,15 @@ public final class ExtendedRealmsController {
                         (i % 3 == 0 ? ModBlocks.INVERTED_LOG.get() : Blocks.STRIPPED_SPRUCE_LOG).defaultBlockState(), 3);
             }
         }
-        // Extinguished ash pit center
+        // Extinguished ash pit center + 6 subtle ground lanterns on solid stone stumps ringing the clearing for readable silhouettes
         dim.setBlock(new BlockPos(0, y0, 0), Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, false), 3);
+        for (int i = 0; i < 6; i++) {
+            double ang = (Math.PI * 2.0 * i) / 6.0 + 0.3;
+            int lx = (int) Math.round(Math.cos(ang) * 11.5);
+            int lz = (int) Math.round(Math.sin(ang) * 11.5);
+            dim.setBlock(new BlockPos(lx, y0, lz), Blocks.MOSSY_COBBLESTONE.defaultBlockState(), 3);
+            dim.setBlock(new BlockPos(lx, y0 + 1, lz), Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
+        }
 
         // 5 BLANK_PLAYER figures standing rigidly spaced in a circle facing AWAY from center!
         for (int i = 0; i < 5; i++) {
@@ -462,6 +494,9 @@ public final class ExtendedRealmsController {
             dim.setBlock(new BlockPos(-3, y0, dz), Blocks.OAK_LOG.defaultBlockState(), 3);
         }
         spawnDisplayItem(dim, 2.5, y0 + 1.1, 0.5, new ItemStack(Items.BAKED_POTATO, 2));
+        // Subtle warm lanterns resting solidly on east/west log benches
+        dim.setBlock(new BlockPos(3, y0 + 1, 0), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
+        dim.setBlock(new BlockPos(-3, y0 + 1, 0), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
 
         ServerPlayer moved = warpTo(player, dim, 0.5, y0, -4.5, 0.0F, 5.0F, "last_campfire");
         SESSIONS.put(moved.getUUID(), s);
@@ -504,6 +539,8 @@ public final class ExtendedRealmsController {
         }
         dim.setBlock(new BlockPos(0, y0 + 1, 4), Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP), 3);
         dim.setBlock(new BlockPos(0, y0 + 2, 4), Blocks.POTTED_POPPY.defaultBlockState(), 3);
+        // Solid oak bedside crate beneath standing sign (zero floating!)
+        dim.setBlock(new BlockPos(-1, y0, 4), Blocks.OAK_PLANKS.defaultBlockState(), 3);
         WorldSignHelper.placeSign(dim, new BlockPos(-1, y0 + 1, 4), 8, "don't forget", "the small", "stuff", "");
 
         // Pale rectangular poster marks on west wall (x=-4)
@@ -515,7 +552,8 @@ public final class ExtendedRealmsController {
         dim.setBlock(new BlockPos(3, y0, -3), Blocks.BARREL.defaultBlockState(), 3);
         dim.setBlock(new BlockPos(3, y0 + 1, -3), Blocks.BARREL.defaultBlockState(), 3);
         dim.setBlock(new BlockPos(2, y0, -3), Blocks.CHEST.defaultBlockState(), 3);
-        dim.setBlock(new BlockPos(0, y0 + 4, 0), Blocks.LANTERN.defaultBlockState(), 3);
+        // Hanging ceiling lantern attached cleanly to y0+5 oak plank ceiling!
+        dim.setBlock(new BlockPos(0, y0 + 4, 0), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
 
         // Crooked oak boat lying sideways in the corner
         Boat boat = new Boat(EntityType.BOAT, dim);
@@ -616,9 +654,10 @@ public final class ExtendedRealmsController {
         dim.setBlock(new BlockPos(1, y0 + 2, 2), Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM), 3);
         dim.setBlock(new BlockPos(2, y0 + 2, 2), Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM), 3);
 
-        // Tiny stack of smooth stones + blank fluttering white banner
+        // Tiny stack of smooth stones + blank fluttering white banner + warm hanging limb lantern
         dim.setBlock(new BlockPos(-4, y0 + 2, 0), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 3);
         dim.setBlock(new BlockPos(4, y0 + 2, 1), Blocks.WHITE_BANNER.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(-1, y0 + 5, 2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
 
         ServerPlayer moved = warpTo(player, dim, 0.5, y0 + 2.0, -4.5, 0.0F, 0.0F, "old_swing");
         SESSIONS.put(moved.getUUID(), s);
@@ -669,6 +708,7 @@ public final class ExtendedRealmsController {
                 }
                 SoundDirector.playSfx(p, ModSounds.SFX_LAMP_POP.get(), 1.3f, 0.8f);
                 SoundDirector.playSfx(p, ModSounds.SFX_GLASS_SHATTER_SCARE.get(), 1.3f, 0.9f);
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
                 StillHereNetworking.syncStateWithTransient(p, d, 24, 2, 1.0f, 24, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "IT WAS RIGHT BEHIND YOU.", 0xFF2222, 0, 50, 7.0f);
             } else if (s.jumpscareCountdown >= 28) {
@@ -677,31 +717,33 @@ public final class ExtendedRealmsController {
             return;
         }
 
-        if (s.ticks == 55) StillHereNetworking.sendViewport(p, "IT'S IN THE WALLS", 0xFFDCDC, 1, 55, 3.0f);
-        if (s.ticks == 125) StillHereNetworking.sendViewport(p, "DON'T CHECK BEHIND YOU", 0xFFFFFF, 0, 60, 4.0f);
+        if (s.ticks == 140) StillHereNetworking.sendViewport(p, "IT'S IN THE WALLS", 0xFFDCDC, 1, 65, 2.8f);
+        if (s.ticks == 520) StillHereNetworking.sendViewport(p, "DON'T CHECK BEHIND YOU", 0xFFFFFF, 0, 70, 3.6f);
+        if (s.ticks == 1040) StillHereNetworking.sendViewport(p, "THE HALLWAY IS GETTING SHORTER.", 0xFFBBBB, 0, 70, 4.0f);
+        if (s.ticks == 1500) StillHereNetworking.sendViewport(p, "SOMETHING IS BREATHING AT THE DOOR.", 0xFF6666, 0, 70, 4.5f);
 
-        // Pop ceiling lamps sequentially behind heels with wet dragging steps + fuse snaps
-        if (s.ticks % 42 == 25 && s.poppedCount < s.lamps.size()) {
+        // Pop ceiling lamps slowly behind heels over ~85s (every 135 ticks) with wet dragging steps + fuse snaps
+        if (s.ticks >= 100 && (s.ticks - 100) % 135 == 0 && s.poppedCount < s.lamps.size()) {
             BlockPos lp = s.lamps.get(s.poppedCount++);
             level.setBlock(lp, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
             SoundDirector.playSfx(p, ModSounds.SFX_LAMP_POP.get(), 1.1f, 0.85f);
             SoundDirector.playSfx(p, ModSounds.SFX_FUSE_POP.get(), 0.9f, 0.8f);
             SoundDirector.playSfx(p, ModSounds.SFX_SPRINT_STEPS.get(), 0.95f, 0.72f);
-            StillHereNetworking.sendFakeSubtitle(p, "Wet dragging footsteps behind your heels", 0, 0, -1, 40);
+            StillHereNetworking.sendFakeSubtitle(p, "Wet dragging footsteps behind your heels", 0, 0, -1, 45);
         }
 
-        boolean lookedBackLate = s.poppedCount >= 3 && p.getLookAngle().z < -0.65;
-        if (p.getZ() >= 42.0 || lookedBackLate || s.ticks >= 320) {
+        boolean lookedBackLate = s.poppedCount >= 6 && s.ticks >= 900 && p.getLookAngle().z < -0.65;
+        if ((p.getZ() >= 72.0 && s.ticks >= 400) || lookedBackLate || s.ticks >= 1900) {
             s.jumpscareArmed = true;
             s.jumpscareCountdown = 0;
-            SoundDirector.triggerDeadAir(p, 16); // Pure zero audio for 0.4s before detonation!
+            SoundDirector.triggerDeadAir(p, 16); // Pure zero audio for 0.8s before detonation!
         }
     }
 
     private static void tickEndlessBasement(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {
         if (s.jumpscareArmed) {
             s.jumpscareCountdown++;
-            if (s.jumpscareCountdown == 40) {
+            if (s.jumpscareCountdown == 44) {
                 // Hollow-eyed Steve BLANK_PLAYER erupts violently straight out of black water in front of face!
                 BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(level);
                 if (bp != null) {
@@ -714,37 +756,43 @@ public final class ExtendedRealmsController {
                 level.sendParticles(ParticleTypes.SQUID_INK, p.getX(), p.getY() + 0.8, p.getZ(), 28, 1.2, 0.8, 1.2, 0.05);
                 SoundDirector.playSfx(p, ModSounds.SFX_WATER_ERUPT.get(), 1.35f, 0.85f);
                 SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.75f);
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 18);
                 StillHereNetworking.syncStateWithTransient(p, d, 26, 2, 1.0f, 26, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "IT PULLED YOU UNDER.", 0xFFFFFF, 0, 50, 7.0f);
-            } else if (s.jumpscareCountdown >= 64) {
+            } else if (s.jumpscareCountdown >= 68) {
                 finishJumpscareRealm(p, LethalityEngine.LEFT_IN_DARK, p.isSprinting(), "SOMETHING ERUPTED FROM THE BLACK WATER.");
             }
             return;
         }
 
-        // Invisible sprinting splashes circling steadily tighter + dimming torches
-        if (s.ticks % 28 == 10 && s.ticks < 210) {
-            double radius = Math.max(2.5, 11.0 - s.ticks * 0.042);
-            double ang = s.ticks * 0.22;
+        // Invisible sprinting splashes circling steadily tighter over ~90s (1800 ticks) + extinguishing wall torches slowly
+        if (s.ticks % 55 == 20 && s.ticks < 1800) {
+            double radius = Math.max(2.6, 13.5 - s.ticks * 0.006);
+            double ang = s.ticks * 0.14;
             BlockPos splash = BlockPos.containing(p.getX() + Math.cos(ang) * radius, p.getY(), p.getZ() + Math.sin(ang) * radius);
             level.sendParticles(ParticleTypes.SPLASH, splash.getX() + 0.5, splash.getY() + 0.6, splash.getZ() + 0.5, 14, 0.4, 0.3, 0.4, 0.04);
             SoundDirector.playSfxAt(p, splash, ModSounds.SFX_VOID_SLOSH.get(), 1.15f, 0.9f);
             SoundDirector.playSfxAt(p, splash, ModSounds.SFX_SPRINT_STEPS.get(), 1.0f, 0.88f);
-            StillHereNetworking.sendFakeSubtitle(p, "Fast splashing circles closer", Math.cos(ang), 0, Math.sin(ang), 30);
+            StillHereNetworking.sendFakeSubtitle(p, "Fast splashing circles closer", Math.cos(ang), 0, Math.sin(ang), 40);
         }
-        if (s.ticks == 85) {
+        if (s.ticks == 220) {
             SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_BREATH.get(), 1.0f, 0.72f);
-            StillHereNetworking.sendViewport(p, "STOP MOVING", 0xFFBBBB, 0, 60, 4.5f);
+            StillHereNetworking.sendViewport(p, "STOP MOVING", 0xFFBBBB, 0, 70, 4.0f);
+        } else if (s.ticks == 760) {
+            StillHereNetworking.sendViewport(p, "THE RIPPLES ARE GETTING CLOSER.", 0xDDE8F0, 0, 75, 3.5f);
+        } else if (s.ticks == 1340) {
+            SoundDirector.playSfx(p, ModSounds.SFX_VOID_SLOSH.get(), 1.1f, 0.65f);
+            StillHereNetworking.sendViewport(p, "DON'T LOOK DOWN AT THE WATER.", 0xFF8888, 0, 75, 4.5f);
         }
-        if (s.ticks % 45 == 0 && s.poppedCount < s.lamps.size()) {
+        if (s.ticks >= 240 && s.ticks % 240 == 0 && s.poppedCount < s.lamps.size()) {
             level.setBlock(s.lamps.get(s.poppedCount++), Blocks.AIR.defaultBlockState(), 3);
             SoundDirector.playSfx(p, SoundEvents.FIRE_EXTINGUISH, 0.8f, 0.7f);
         }
-        if (s.ticks >= 210) {
-            // Splashes stop dead for 2 full seconds (40 ticks) before eruption!
+        if (s.ticks >= 1800) {
+            // Splashes stop dead for ~2.2 seconds (44 ticks) before eruption!
             s.jumpscareArmed = true;
             s.jumpscareCountdown = 0;
-            SoundDirector.triggerDeadAir(p, 42);
+            SoundDirector.triggerDeadAir(p, 46);
         }
     }
 
@@ -766,6 +814,7 @@ public final class ExtendedRealmsController {
                 }
                 SoundDirector.playSfx(p, ModSounds.SFX_CEILING_SPLINTER.get(), 1.35f, 0.88f);
                 SoundDirector.playSfx(p, ModSounds.SFX_SNAP_BOOM.get(), 1.25f, 0.75f);
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
                 StillHereNetworking.syncStateWithTransient(p, d, 24, 2, 1.0f, 24, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "IT CAME THROUGH THE RAFTERS.", 0xFF3333, 0, 50, 7.0f);
             } else if (s.jumpscareCountdown >= 28) {
@@ -774,16 +823,21 @@ public final class ExtendedRealmsController {
             return;
         }
 
-        // Heavy slow thump... drag... thump... directly above head with falling dust
-        if (s.ticks % 28 == 0) {
+        // Heavy slow thump... drag... thump... directly above head with falling dust (~90s overhead pacing crawl!)
+        if (s.ticks % 52 == 0) {
             level.sendParticles(ParticleTypes.WHITE_ASH, p.getX(), p.getY() + 1.45, p.getZ(), 14, 0.6, 0.05, 0.6, 0.01);
             SoundDirector.playSfx(p, ModSounds.SFX_WOOD_KNOCK.get(), 1.15f, 0.60f);
-            StillHereNetworking.sendFakeSubtitle(p, "Walking (above your head)", 0, 1, 0, 35);
+            StillHereNetworking.sendFakeSubtitle(p, "Walking (above your head)", 0, 1, 0, 42);
         }
-        if (s.ticks == 95) {
-            StillHereNetworking.sendViewport(p, "FOUND THE TRAPDOOR", 0xFFE8C8, 3, 60, 2.2f);
+        if (s.ticks == 220) {
+            StillHereNetworking.sendViewport(p, "KEEP CRAWLING TOWARD THE LIGHT.", 0xFFE8C8, 3, 75, 2.0f);
+        } else if (s.ticks == 720) {
+            StillHereNetworking.sendViewport(p, "IT'S MATCHING YOUR PACE ABOVE YOU.", 0xFFD8D0, 0, 75, 3.2f);
+        } else if (s.ticks == 1320) {
+            SoundDirector.playSfx(p, ModSounds.SFX_CEILING_SPLINTER.get(), 0.75f, 0.75f);
+            StillHereNetworking.sendViewport(p, "THE BOARDS ARE CRACKING.", 0xFF9988, 0, 75, 4.2f);
         }
-        if (p.getZ() >= 19.5 || s.ticks >= 280) {
+        if ((p.getZ() >= 43.0 && s.ticks >= 400) || s.ticks >= 1800) {
             s.jumpscareArmed = true;
             s.jumpscareCountdown = 0;
         }
@@ -810,6 +864,7 @@ public final class ExtendedRealmsController {
                 SoundDirector.playSfx(p, ModSounds.SFX_STATIC_SNAP.get(), 1.35f, 0.85f);
                 SoundDirector.playSfx(p, ModSounds.SFX_GLITCH_STATIC.get(), 1.3f, 0.72f);
                 SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.7f);
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 20);
                 StillHereNetworking.syncStateWithTransient(p, d, 28, 3, 1.0f, 28, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "ALL FIVE WERE RIGHT BEHIND YOU.", 0xFF2222, 0, 55, 7.5f);
             } else if (s.jumpscareCountdown >= 32) {
@@ -818,14 +873,14 @@ public final class ExtendedRealmsController {
             return;
         }
 
-        // Rhythmic 0.3s (6-tick) white-noise static cut every 3 seconds (60 ticks)
-        if (s.ticks % 60 == 45) {
+        // Rhythmic 0.3s static-blink rotation rounds every 9 seconds (180 ticks) -> 10 tense rounds (~95 seconds!)
+        if (s.ticks >= 120 && (s.ticks - 120) % 180 == 0) {
             s.stage++;
             SoundDirector.playSfx(p, ModSounds.SFX_STATIC_SNAP.get(), 1.15f, 1.0f);
             StillHereNetworking.syncStateWithTransient(p, d, 6, 2, 1.0f, 7, false, 0, 0, 0, false);
 
-            // Rotate all remaining figures 36 degrees closer toward center + vanish one!
-            if (!s.figures.isEmpty()) {
+            // Rounds 1-5: all 5 turn 36° closer toward center & creep slightly inward; Rounds 6-9: vanish one by one!
+            if (s.stage >= 6 && !s.figures.isEmpty()) {
                 UUID vanishId = s.figures.remove(s.figures.size() - 1);
                 var vanished = level.getEntity(vanishId);
                 if (vanished != null) vanished.discard();
@@ -837,12 +892,20 @@ public final class ExtendedRealmsController {
                     bp.setYRot(newYaw);
                     bp.setYHeadRot(newYaw);
                     bp.setYBodyRot(newYaw);
+                    Vec3 towardCenter = new Vec3(0.5 - bp.getX(), 0, 0.5 - bp.getZ());
+                    if (towardCenter.length() > 3.6) {
+                        Vec3 step = towardCenter.normalize().scale(0.55);
+                        bp.setPos(bp.getX() + step.x, bp.getY(), bp.getZ() + step.z);
+                    }
                 }
             }
-            if (s.stage == 1) StillHereNetworking.sendViewport(p, "WHERE DID HE GO", 0xFFFFFF, 0, 50, 3.5f);
-            else if (s.stage == 3) StillHereNetworking.sendViewport(p, "TURN AROUND", 0xFF8888, 0, 50, 5.0f);
+            if (s.stage == 1) StillHereNetworking.sendViewport(p, "THEY TURNED.", 0xFFFFFF, 0, 65, 2.5f);
+            else if (s.stage == 3) StillHereNetworking.sendViewport(p, "DON'T BREAK THE CIRCLE.", 0xFFE5E5, 0, 65, 3.2f);
+            else if (s.stage == 5) StillHereNetworking.sendViewport(p, "ALL FIVE ARE LOOKING NOW.", 0xFFBBBB, 0, 65, 4.0f);
+            else if (s.stage == 6) StillHereNetworking.sendViewport(p, "WHERE DID HE GO", 0xFFFFFF, 0, 60, 4.2f);
+            else if (s.stage == 8) StillHereNetworking.sendViewport(p, "TURN AROUND", 0xFF8888, 0, 60, 5.2f);
 
-            if (s.figures.isEmpty() || s.stage >= 5) {
+            if (s.figures.isEmpty() || s.stage >= 10) {
                 s.jumpscareArmed = true;
                 s.jumpscareCountdown = 0;
             }
@@ -857,21 +920,25 @@ public final class ExtendedRealmsController {
         }
     }
 
-    // --- 5 Nostalgic Memory Realms Tick Logic ---
+    // --- 5 Nostalgic Memory Realms Tick Logic (v1.4.0: rewards 15-25s stillness, then lets player linger ~60-110s freely!) ---
     private static void tickTreehouse(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {
         if (handleMemoryProvocationTick(level, p, d, s)) return;
         s.peacefulTicks++;
-        if (s.peacefulTicks == 60) {
-            StillHereNetworking.sendViewport(p, "\"you swore there was plenty of daylight left.\"", 0xFFEAC2, 0, 105, 0.0f);
+        if (s.peacefulTicks == 140) {
+            StillHereNetworking.sendViewport(p, "\"you swore there was plenty of daylight left.\"", 0xFFEAC2, 0, 110, 0.0f);
+        } else if (s.peacefulTicks == 300) {
             if (s.friendUuid != null && level.getEntity(s.friendUuid) instanceof OldFriendEntity f) {
                 level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 1.2, f.getZ(), 24, 0.5, 0.8, 0.5, 0.02);
                 f.discard();
             }
+            StillHereNetworking.sendViewport(p, "\"we'll finish the roof tomorrow.\"", 0xFFE4B8, 0, 105, 0.0f);
         }
-        if (s.peacefulTicks >= 180) {
+        if (!s.rewardGranted && s.peacefulTicks >= 420) {
             ItemStack plank = new ItemStack(com.stillhere.core.ModItems.KEEPSAKE_UNFINISHED_PLANK.get());
-            completeMemoryRealm(p, d, -8.0, -4.0, 20L * 60L * 5L, plank, "you kept the afternoon warm a little longer.");
+            grantMemoryReward(p, d, s, -8.0, -4.0, 20L * 60L * 5L, plank,
+                    "stay as long as you like. sneak 3s whenever you're ready to head back.");
         }
+        checkMemoryLingerExit(p, s, 1900, "you kept the afternoon warm a little longer.");
     }
 
     private static void tickLastCampfire(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {
@@ -879,19 +946,23 @@ public final class ExtendedRealmsController {
         if (s.ticks % 12 == 0) {
             level.sendParticles(ParticleTypes.END_ROD, 0.5, 2.0, 0.5, 3, 2.5, 1.0, 2.5, 0.008);
         }
-        if (p.position().distanceTo(new Vec3(0.5, 1.0, 0.5)) < 7.0) {
+        if (p.position().distanceTo(new Vec3(0.5, 1.0, 0.5)) < 8.0) {
             s.peacefulTicks += p.isShiftKeyDown() ? 2 : 1;
         }
-        if (s.peacefulTicks == 55) {
-            StillHereNetworking.sendViewport(p, "\"nobody knew that night was the last one.\"", 0xF5DFC4, 0, 95, 0.0f);
-        } else if (s.peacefulTicks == 125) {
-            StillHereNetworking.sendViewport(p, "\"everyone just had to go home.\"", 0xE6D8CC, 0, 95, 0.0f);
+        if (s.peacefulTicks == 130) {
+            StillHereNetworking.sendViewport(p, "\"nobody knew that night was the last one.\"", 0xF5DFC4, 0, 105, 0.0f);
+        } else if (s.peacefulTicks == 300) {
+            StillHereNetworking.sendViewport(p, "\"everyone just had to go home.\"", 0xE6D8CC, 0, 105, 0.0f);
+        }
+        if (!s.rewardGranted && s.peacefulTicks >= 420) {
+            grantMemoryReward(p, d, s, -8.0, -6.0, 20L * 60L * 5L, null,
+                    "rest by the fire as long as you want. sneak 3s whenever you're ready to leave.");
+        }
+        if (s.ticks == 1720) {
             level.setBlock(new BlockPos(0, 1, 0), Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, false), 3);
             level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, 0.5, 1.5, 0.5, 16, 0.25, 0.4, 0.25, 0.02);
         }
-        if (s.peacefulTicks >= 195) {
-            completeMemoryRealm(p, d, -8.0, -6.0, 20L * 60L * 5L, null, "the embers cooled gently.");
-        }
+        checkMemoryLingerExit(p, s, 1900, "the embers cooled gently.");
     }
 
     private static void tickUnpackedBedroom(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {
@@ -900,21 +971,25 @@ public final class ExtendedRealmsController {
             level.sendParticles(ParticleTypes.END_ROD, 0.5, 2.6, 2.0, 4, 1.8, 0.9, 1.8, 0.005);
         }
         s.peacefulTicks++;
-        if (s.peacefulTicks == 75) {
+        if (s.peacefulTicks == 150) {
             StillHereNetworking.sendViewport(p, "\"it always felt bigger before everything got packed.\"", 0xFFEAD0, 0, 110, 0.0f);
+        } else if (s.peacefulTicks == 320) {
+            StillHereNetworking.sendViewport(p, "\"the tape marks on the wall never really faded.\"", 0xF5DEC4, 0, 105, 0.0f);
         }
-        if (s.peacefulTicks >= 190) {
+        if (!s.rewardGranted && s.peacefulTicks >= 420) {
             ItemStack keepsake = new ItemStack(com.stillhere.core.ModItems.KEEPSAKE_LEFT_BEHIND.get());
-            completeMemoryRealm(p, d, -8.0, -4.0, 20L * 60L * 5L, keepsake, "sunlight still warms the empty floorboards.");
+            grantMemoryReward(p, d, s, -8.0, -4.0, 20L * 60L * 5L, keepsake,
+                    "linger in the sunbeams as long as you like. sneak 3s to return.");
         }
+        checkMemoryLingerExit(p, s, 1900, "sunlight still warms the empty floorboards.");
     }
 
     private static void tickQuietPier(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {
         if (handleMemoryProvocationTick(level, p, d, s)) return;
-        // Gentle skipping-stone ripple beside the pier every ~3s!
-        if (s.ticks % 60 == 20) {
-            double rx = 3.5 + (s.ticks % 120 == 20 ? 1.5 : -0.5);
-            double rz = 11.0 + (s.ticks % 180) * 0.02;
+        // Gentle skipping-stone ripple beside the pier every ~4s!
+        if (s.ticks % 80 == 20) {
+            double rx = 3.5 + (s.ticks % 160 == 20 ? 1.5 : -0.5);
+            double rz = 11.0 + (s.ticks % 240) * 0.02;
             for (int i = 0; i < 12; i++) {
                 double a = (Math.PI * 2.0 * i) / 12.0;
                 level.sendParticles(ParticleTypes.SPLASH, rx + Math.cos(a) * 0.9, 1.05, rz + Math.sin(a) * 0.9, 1, 0, 0, 0, 0);
@@ -922,19 +997,21 @@ public final class ExtendedRealmsController {
             SoundDirector.playSfx(p, SoundEvents.FISHING_BOBBER_SPLASH, 0.45f, 1.35f);
             StillHereNetworking.sendFakeSubtitle(p, "A stone skips across the still water", 0.8, 0, 1, 55);
         }
-        if (p.getZ() >= 7.0) {
+        if (p.getZ() >= 5.0) {
             s.peacefulTicks++;
         }
-        if (s.peacefulTicks == 60) {
-            StillHereNetworking.sendViewport(p, "\"we stayed until the sky turned dark.\"", 0xF5DCE4, 0, 95, 0.0f);
-        } else if (s.peacefulTicks == 145) {
-            StillHereNetworking.sendViewport(p, "\"you don't have to hurry back.\"", 0xFFE8D8, 0, 95, 0.0f);
+        if (s.peacefulTicks == 130) {
+            StillHereNetworking.sendViewport(p, "\"we stayed until the sky turned dark.\"", 0xF5DCE4, 0, 105, 0.0f);
+        } else if (s.peacefulTicks == 300) {
+            StillHereNetworking.sendViewport(p, "\"you don't have to hurry back.\"", 0xFFE8D8, 0, 105, 0.0f);
         }
-        // 12 quiet seconds = 240 ticks -> 10-minute Corruption pause!
-        if (s.peacefulTicks >= 240) {
+        // ~23s quiet stillness (460 ticks) -> 10-minute Corruption pause + free lingering up to ~105s!
+        if (!s.rewardGranted && s.peacefulTicks >= 460) {
             SoundDirector.playSfx(p, ModSounds.SFX_DISTANT_BELL.get(), 0.75f, 0.95f);
-            completeMemoryRealm(p, d, -10.0, -7.0, 20L * 60L * 10L, null, "Corruption hushed for 10 minutes.");
+            grantMemoryReward(p, d, s, -10.0, -7.0, 20L * 60L * 10L, null,
+                    "Corruption hushed for 10 minutes. sneak 3s whenever you're ready to head home.");
         }
+        checkMemoryLingerExit(p, s, 2100, "the dusk water still holds the sky.");
     }
 
     private static void tickOldSwing(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {
@@ -947,20 +1024,23 @@ public final class ExtendedRealmsController {
             level.sendParticles(ParticleTypes.END_ROD, 1.0, 69.0, 2.0, 4, 2.2, 0.9, 2.2, 0.008);
         }
         s.peacefulTicks++;
-        if (s.peacefulTicks == 65) {
+        if (s.peacefulTicks == 140) {
             SoundDirector.playSfx(p, ModSounds.SFX_WARM_CHIME.get(), 0.7f, 1.08f);
-            StillHereNetworking.sendViewport(p, "\"i kept your spot saved.\"", 0xFFF2CC, 0, 95, 0.0f);
-        } else if (s.peacefulTicks == 140) {
-            StillHereNetworking.sendViewport(p, "\"whenever you feel tired, it's still here.\"", 0xFFEED2, 0, 100, 0.0f);
+            StillHereNetworking.sendViewport(p, "\"i kept your spot saved.\"", 0xFFF2CC, 0, 105, 0.0f);
+        } else if (s.peacefulTicks == 310) {
+            StillHereNetworking.sendViewport(p, "\"whenever you feel tired, it's still here.\"", 0xFFEED2, 0, 105, 0.0f);
         }
-        if (s.peacefulTicks >= 210) {
-            completeMemoryRealm(p, d, -10.0, -6.0, 20L * 60L * 8L, null, "the swing still sways gently in the wind.");
+        if (!s.rewardGranted && s.peacefulTicks >= 440) {
+            grantMemoryReward(p, d, s, -10.0, -6.0, 20L * 60L * 8L, null,
+                    "take a breather as long as you need. sneak 3s whenever you're ready to go back.");
         }
+        checkMemoryLingerExit(p, s, 2100, "the swing still sways gently in the wind.");
     }
 
-    private static void completeMemoryRealm(ServerPlayer p, StillHereSavedData d, double guiltDelta, double acheDelta,
-                                            long pauseTicks, ItemStack keepsake, String whisper) {
-        SESSIONS.remove(p.getUUID());
+    private static void grantMemoryReward(ServerPlayer p, StillHereSavedData d, RealmSession s,
+                                          double guiltDelta, double acheDelta,
+                                          long pauseTicks, ItemStack keepsake, String prompt) {
+        s.rewardGranted = true;
         d.addGuilt(guiltDelta, null);
         d.addAche(acheDelta);
         d.addTerror(-10.0);
@@ -970,8 +1050,30 @@ public final class ExtendedRealmsController {
             p.drop(keepsake, false);
         }
         SoundDirector.playSfx(p, ModSounds.SFX_WARM_CHIME.get(), 0.85f, 1.0f);
-        StillHereNetworking.sendViewport(p, whisper, 0xFFF4DC, 3, 105, 0.0f);
-        DimensionEventController.returnToOrigin(p, false);
+        StillHereNetworking.sendViewport(p, prompt, 0xFFF4DC, 3, 125, 0.0f);
+    }
+
+    private static void checkMemoryLingerExit(ServerPlayer p, RealmSession s, int maxTicks, String farewell) {
+        if (s.rewardGranted) {
+            if (p.isShiftKeyDown()) {
+                s.sneakExitTicks++;
+                if (s.sneakExitTicks >= 60) {
+                    SESSIONS.remove(p.getUUID());
+                    SoundDirector.playSfx(p, ModSounds.SFX_WARM_CHIME.get(), 0.75f, 0.96f);
+                    StillHereNetworking.sendViewport(p, farewell, 0xFFF4DC, 3, 105, 0.0f);
+                    DimensionEventController.returnToOrigin(p, false);
+                    return;
+                }
+            } else {
+                s.sneakExitTicks = 0;
+            }
+        }
+        if (s.ticks >= maxTicks) {
+            SESSIONS.remove(p.getUUID());
+            SoundDirector.playSfx(p, ModSounds.SFX_WARM_CHIME.get(), 0.75f, 0.96f);
+            StillHereNetworking.sendViewport(p, farewell, 0xFFF4DC, 3, 105, 0.0f);
+            DimensionEventController.returnToOrigin(p, false);
+        }
     }
 
     private static boolean handleMemoryProvocationTick(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {

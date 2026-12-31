@@ -6,9 +6,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Central helper for triggering the 26 soundtrack tracks, 34 custom horror SFX,
+ * binaural 3D directional positioning behind the player's actual camera yaw/pitch,
  * dead-air suppression, and smooth audio ducking so scares punch through clearly.
  */
 public final class SoundDirector {
@@ -32,6 +34,24 @@ public final class SoundDirector {
             duckMusic(player, 35);
         }
         player.level().playSound(null, pos, sound, SoundSource.AMBIENT, volume, pitch);
+    }
+
+    /**
+     * Plays a tightly panned 3D spatial horror sound relative to the player's live camera yaw/pitch:
+     * earOffset (- = hard left ear, + = hard right ear), backDist (>0 = directly behind shoulder).
+     */
+    public static void playBinauralBehind(ServerPlayer player, SoundEvent sound, float volume, float pitch,
+                                          double earOffset, double backDist) {
+        Vec3 forward = player.getLookAngle().multiply(1.0, 0.0, 1.0);
+        if (forward.lengthSqr() < 0.001) forward = new Vec3(0.0, 0.0, 1.0);
+        else forward = forward.normalize();
+        Vec3 right = new Vec3(-forward.z, 0.0, forward.x);
+
+        Vec3 target = player.getEyePosition()
+                .subtract(forward.scale(backDist))
+                .add(right.scale(earOffset));
+        if (volume >= 0.8f) duckMusic(player, 40);
+        player.level().playSound(null, target.x, target.y, target.z, sound, SoundSource.HOSTILE, volume, pitch);
     }
 
     public static void triggerDeadAir(ServerPlayer player, int ticks) {

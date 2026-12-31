@@ -147,12 +147,13 @@ public final class CorruptionEngine {
         int ty = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
         BlockPos surface = new BlockPos(tx, ty, tz);
 
-        // Safety: never corrupt inside ANY player's bed/chest/Anchor radius (14 blocks) or on top of unloaded chunks!
+        // Safety: never corrupt inside ANY player's bed/chest/Anchor radius (14 blocks), unloaded chunks, or water!
         if (!level.isLoaded(surface) || data.isAnyPlayerBedOrAnchorNear(surface, 14.0)) return;
+        if (!SafePlacementHelper.isDrySolidFootprint(level, surface, 5, 5)) return;
 
         String pick = pickFeatureForStage(stage, rng);
         if ("player_echo".equals(pick)) {
-            // Spawn echo base 60-110 blocks away in loaded terrain, strictly away from structures & player beds/chests!
+            // Spawn echo base 60-110 blocks away in loaded dry terrain, strictly away from water, structures & player beds/chests!
             double eAng = rng.nextDouble() * Math.PI * 2.0;
             int eDist = 60 + rng.nextInt(45);
             int ex = player.getBlockX() + (int) (Math.cos(eAng) * eDist);
@@ -161,7 +162,9 @@ public final class CorruptionEngine {
             if (!level.isLoaded(probe)) return;
             int ey = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ex, ez);
             BlockPos echoPos = new BlockPos(ex, ey, ez);
-            if (data.isAnyPlayerBedOrAnchorNear(echoPos, 24.0) || LiminalStructureManager.isNearTrackedStructure(echoPos, 24.0)) {
+            if (data.isAnyPlayerBedOrAnchorNear(echoPos, 24.0)
+                    || LiminalStructureManager.isNearTrackedStructure(echoPos, 24.0)
+                    || !SafePlacementHelper.isDrySolidFootprint(level, echoPos, 6, 6)) {
                 return;
             }
             spawnFeatureAt(level, player, data, "player_echo", echoPos);
@@ -349,11 +352,14 @@ public final class CorruptionEngine {
                 placeWrongDoor(level, top.offset(1, 1, 10), Direction.NORTH);
             }
             case "sky_staircase" -> {
-                // Staircase climbing endlessly into sky fog and ending abruptly
+                // Staircase climbing endlessly into sky fog and ending abruptly on a solid top landing block
                 for (int step = 0; step < 18; step++) {
                     BlockPos sp = o.offset(0, step, step);
-                    level.setBlock(sp, Blocks.COBBLESTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
-                    level.setBlock(sp.east(), Blocks.COBBLESTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
+                    BlockState st = (step == 17)
+                            ? Blocks.COBBLESTONE.defaultBlockState()
+                            : Blocks.COBBLESTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+                    level.setBlock(sp, st, 3);
+                    level.setBlock(sp.east(), st, 3);
                     if (step % 5 == 0) level.setBlock(sp.west(), ModBlocks.BLEEDING_COBBLE.get().defaultBlockState(), 3);
                 }
                 WorldSignHelper.placeSign(level, o.offset(0, 18, 17), 8, "", "nowhere", "left up here", "");

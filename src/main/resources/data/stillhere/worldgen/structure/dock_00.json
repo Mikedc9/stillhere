@@ -1,15 +1,18 @@
 {
-  "type": "minecraft:jigsaw",
+  "type": "stillhere:dry_jigsaw",
   "biomes": "#stillhere:has_structure/liminal_shore",
   "step": "surface_structures",
   "spawn_overrides": {},
-  "terrain_adaptation": "none",
+  "terrain_adaptation": "beard_box",
   "start_pool": "stillhere:dock_00",
   "size": 1,
   "start_height": {
-    "absolute": -2
+    "absolute": 0
   },
   "max_distance_from_center": 64,
   "use_expansion_hack": false,
-  "project_start_to_heightmap": "WORLD_SURFACE_WG"
+  "project_start_to_heightmap": "WORLD_SURFACE_WG",
+  "liquid_settings": "ignore_waterlogging",
+  "footprint_half_size": 12,
+  "max_slope": 6
 }

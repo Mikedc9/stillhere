@@ -1,5 +1,44 @@
 # Changelog — stillhere
 
+## [1.4.0] - 2026-12-31
+### Two Brand-New Overworld Entities (`SEEN` & `UNSEEN`)
+- Built, textured, rigged, animated, and visually verified both entities in Blockbench MCP (`geckolib_model`, `-Z` facing, `0` geometry issues) and added natural Overworld Biome Modifier spawns (`overworld_stalkers.json`) with dry-ground and regional-cap spawn predicates:
+  - **`SEEN`** (`stillhere:seen`): Tall gaunt monochrome stalker with staring eyes and unhinged lunge jaw (`idle_stare`, `aggro_snap`, `sprint_chase_fast`, `jumpscare_lunge`). Stays still until looked at within 48 blocks (server dot-product + LOS check), then chases faster than player sprint, leaping 1-block ledges and flinging wooden doors open. Catch slams a full-screen `SEEN` jumpscare and applies **Corruption-scaled damage (`2–16 HP`, config-tweakable)** that is **strictly non-lethal** (always clamped `>= 1.0F` HP regardless of `allowLethalEvents`). Silently vanishes after `7–10s` unseen.
+  - **`UNSEEN`** (`stillhere:unseen`): Pale hollowed no-chase stalker (`idle_lurk`, `head_snap_lock`, `direct_jumpscare_face`). Looking directly at it (30b LOS) or approaching within ~4.2 blocks instantly triggers a full-screen `UNSEEN` jumpscare and vanishes. Applies **exact per-UUID direct HP damage** persisted in `PlayerHorrorProfile.unseenEncounterCount`: **1st = `0 HP`**, **2nd = `4 HP`**, **3rd = `7 HP`**, **4th = `10 HP`**, **5th+ = `13 HP`** (honors `allowLethalEvents`). Silently vanishes after `7–10s` unseen.
+- Added `/stillhere spawn <seen|unseen>`, `/stillhere entity unseen <status|reset>`, `/stillhere jumpscare <entity>`, and 4 Archive Settings config fields (`seenUnseenDespawnTicks`, `seenBaseDamage`, `seenMaxCorruptionBonusDamage`, `unseenUnseenDespawnTicks`).
+
+### Maximum Horror Overhaul & Events `#128`–`#137` (137 Total Events)
+- Added dedicated **`EntityJumpscareOverlay`** with 18 bespoke 128×128 pixel-art close-up horror frames, 2-frame twitch, RGB chromatic splits, VHS vertical roll bars, scanlines, FOV slam (`70->38->108->70`), micro screen-roll tilt, and full **Photosensitivity / Flash Guard** compliance.
+- Wired entity-on-screen jumpscares into `#46`, `#48`, `#49`, `#50`, `#51`, `#54`, `#78`, `#82`, `#87`, `#102`, `#104`, `#106`, `#107`, `#109`, `#110`, `#111`, `#116`, `#117`, `#119`–`#122`, `SEEN`, `UNSEEN`, and `#128`–`#136`.
+- Added **10 new terrifying events (`#128`–`#137`)**:
+  - `#128 Look Behind You` (dead silence + binaural rear-ear whisper + 0.6s ~175° camera turn onto entity + jumpscare)
+  - `#129 Peripheral Dart` (outer 15% viewport silhouette sprint + sharp binaural whoosh)
+  - `#130 Blackout Torch Wave` (linear advancing wall of darkness extinguishing torches toward the player with wet sprinting splashes)
+  - `#131 Behind The Inventory Grid` (hollow staring eyes & claws peering behind container GUIs -> immediate lunge on ESC/close)
+  - `#132 The Lightning Freeze` (3 silent strobe flashes advancing a frozen figure `24 -> 11 -> 3` blocks before blackout slam)
+  - `#133 Fake Player Knock & Window Stare` (forged join message + figure pressed outside nearest glass pane slamming when approached)
+  - `#134 The Hands at the Edge` (creeping pale hands along bottom screen edges in darkness; vanish in torchlight)
+  - `#135 Bed Denial / Under The Floor` (`CanPlayerSleepEvent` refusal + violent mattress banging + temporary 1-block floor crack stare)
+  - `#136 Heartbeat Panic Sync` (accelerating thumping heartbeat + crimson edge pulse -> dead air -> sudden binaural snap)
+  - `#137 Upward Rain / Ash Gravity Flip` (rising rain/ash streams + mobs frozen staring straight up under storm choir)
+- Added binaural 3D spatial rear-ear audio (`SoundDirector.playBinauralBehind`), passive phantom echoing footsteps, compressed high-Terror Mercy Windows (`1.5–4 min`), elevated Snap weights, and rare **Double-Wave / Fake-Relief Scares**.
+
+### New Structure #26: `abandoned_player_base`
+- Built and registered a dry-land 2-story survival player base (`abandoned_player_base.nbt` + `stillhere:dry_jigsaw` worldgen + `/stillhere structure abandoned_player_base`) with **3 staged Armor Stands** (Iron enchanted, Iron enchanted, Iron + **Diamond Leggings**), **3 beds**, **8 loot chests** + lore note, **6 furnaces** (one stocked with raw iron + coal), **3 crafting tables**, and a fenced outside survival farm with a contained internal irrigation trough.
+
+### Teleport Realm Pacing, Visibility & Whiteout Fog Fixes
+- Extended stay durations across all **13 dimensions** (`whiteout` ~18s buildup + ~35s chase / 75s cap; `zero_light` 150s; `before_loaded` 84-block ~120s crossing; `narrow_hall`, `endless_basement`, `attic`, `static_clearing` 90–95s; all 6 memory realms award keepsakes at ~22s then let players linger up to ~95–105s with 3s-sneak exit).
+- Raised `ambient_light` across all 13 `dimension_type` JSONs (`0.22–0.28` dark scary realms, `0.48–0.68` twilight/memory realms, `0.82` whiteout), added diegetic light sources, and lifted Veil shader shadow floor so horror stays readable low-light rather than pitch-black `#000000`.
+- Cut **`Whiteout` (#87)** fog by **>50%**: linear fog pushed from `near=3, far=16` to **`near=38, far=68`**, and Veil whiteout fog intensity cut from `0.78` to **`0.32`** (`0.41x`).
+
+### Worldgen Water-Spawn Fix, `empty_classroom` Fix & Floating Block Audit
+- Added custom **`stillhere:dry_jigsaw`** (`DryLandJigsawStructure`) sampling all 9 footprint points (center, corners, edge midpoints) across `WORLD_SURFACE_WG`, `OCEAN_FLOOR_WG`, and `NoiseColumn`, plus stripped all aquatic biomes from structure tags and added `SafePlacementHelper.isDrySolidFootprint` for dynamic spawns — preventing all **26 structures** and Corruption features from ever generating on or under water.
+- Fixed **`empty_classroom`**: rotated all 24 oak stair seats **180°** (`south` -> `north`) to face the pale green chalkboard and placed a solid `stripped_oak_log` podium under the `"attendance: 1"` sign.
+- Audited and fixed **100% of floating torches, wall torches, signs, hanging lanterns, and banners** across all 26 `.nbt` structures, Java builders, and 13 dimensions (`0` violations verified by `StructureAuditVerification`).
+
+### Non-Overlapping Viewport Text (`ViewportTextLayoutManager`)
+- Replaced ad-hoc viewport text draws with a centralized slot manager (`TOP_BAND`, `UPPER_CENTER`, `CENTER_HERO`, `LOWER_CENTER`, `CORNER_GLITCH_LEFT/RIGHT`) featuring `Font.split` wrapping (`<=72%` width), clamped jitter, deduplication, priority preemption, and HUD/Subtitle exclusion verified across GUI Scales 1–4.
+
 ## [1.3.0] - 2026-12-23
 ### Dedicated Server & Multiplayer / LAN Safety
 - Audited all classes and Mixins (`stillhere.mixins.json` strictly client-side; zero client-only imports in common/server code).

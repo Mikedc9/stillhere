@@ -23,5 +23,10 @@ Thumbs.db
 mods/
 resourcepacks/
 stillhere_archive/
+downloads/
+logs/
+saves/
+options.txt
+usercache.json
 *.log
 *.hprof

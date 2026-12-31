@@ -81,16 +81,16 @@ public final class VeilShaderController {
             default -> 0.78f;
         };
         float targetVignette = switch (ClientHorrorState.corruptionStage) {
-            case 0 -> 0.06f;
-            case 1 -> 0.22f;
-            case 2 -> 0.38f;
-            case 3 -> 0.56f;
-            default -> 0.72f;
+            case 0 -> 0.05f;
+            case 1 -> 0.18f;
+            case 2 -> 0.30f;
+            case 3 -> 0.44f;
+            default -> 0.56f;
         };
 
         if (ClientHorrorState.phase >= 5) {
             targetDesat = 0.0f;
-            targetVignette = 0.10f;
+            targetVignette = 0.08f;
         }
 
         float targetGlitch = 0.0f;
@@ -101,14 +101,16 @@ public final class VeilShaderController {
 
         if (inStillHereDim) {
             switch (dimPath) {
-                case "whiteout" -> { targetWhiteout = 0.78f; targetDesat = 0.45f; }
-                case "before_loaded" -> { targetWhiteout = 0.35f; targetDesat = 0.22f; }
-                case "zero_light", "narrow_hall", "endless_basement", "attic" -> { targetDesat = 0.52f; targetVignette = 0.76f; }
-                case "static_clearing" -> { targetDesat = 0.68f; targetVignette = 0.68f; targetGlitch = 0.14f; }
+                // v1.4.0: Whiteout shader fog density reduced by >50% (0.78 -> 0.32) for clear Beta visibility
+                case "whiteout" -> { targetWhiteout = 0.32f; targetDesat = 0.28f; targetVignette = 0.12f; }
+                case "before_loaded" -> { targetWhiteout = 0.18f; targetDesat = 0.16f; targetVignette = 0.14f; }
+                // v1.4.0: Clamped vignette in dark horror realms so walls/floors/entities remain readable
+                case "zero_light", "narrow_hall", "endless_basement", "attic" -> { targetDesat = 0.42f; targetVignette = 0.40f; }
+                case "static_clearing" -> { targetDesat = 0.50f; targetVignette = 0.42f; targetGlitch = 0.12f; }
                 case "old_house", "treehouse", "last_campfire", "unpacked_bedroom", "quiet_pier", "old_swing" -> {
-                    targetDesat = 0.08f; targetVignette = 0.20f; targetWarmth = 0.72f;
+                    targetDesat = 0.06f; targetVignette = 0.16f; targetWarmth = 0.68f;
                 }
-                default -> targetWhiteout = 0.50f;
+                default -> targetWhiteout = 0.25f;
             }
         }
 

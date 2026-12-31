@@ -113,7 +113,16 @@ public class StillHereClient {
                 ClientHorrorState.visualEffectId = 0;
                 ClientHorrorState.visualIntensity = 0.0f;
                 ClientHorrorState.skyFlipTicks = 0;
+                EntityJumpscareOverlay.reset();
             }
+            case "ENTITY_JUMPSCARE" -> EntityJumpscareOverlay.triggerJumpscare(payload.stringArg(), Math.max(12, payload.intArg()));
+            case "CAMERA_PUNCH" -> EntityJumpscareOverlay.triggerCameraPunch(Math.max(5, payload.intArg()));
+            case "CAMERA_TURN_BEHIND" -> EntityJumpscareOverlay.triggerCameraTurnBehind(Math.max(10, payload.intArg()));
+            case "PERIPHERAL_DART" -> EntityJumpscareOverlay.triggerPeripheralDart("left".equalsIgnoreCase(payload.stringArg()));
+            case "INVENTORY_EYES" -> EntityJumpscareOverlay.armInventoryEyes(Math.max(160, payload.intArg()));
+            case "EDGE_HANDS" -> EntityJumpscareOverlay.triggerEdgeHands(Math.max(120, payload.intArg()));
+            case "HEARTBEAT_SURGE" -> EntityJumpscareOverlay.triggerHeartbeatSurge(Math.max(120, payload.intArg()));
+            case "LIGHTNING_STROBE" -> EntityJumpscareOverlay.triggerLightningStrobe(Math.max(3, payload.intArg()));
             case "FAKE_ACHIEVEMENT" -> {
                 ClientHorrorState.fakeAchievementTitle = payload.stringArg().isBlank() ? "Memory Saved" : payload.stringArg();
                 ClientHorrorState.fakeAchievementSub = "You didn't leave yet.";
@@ -181,6 +190,7 @@ public class StillHereClient {
         }
 
         ClientHorrorState.tick();
+        EntityJumpscareOverlay.tick();
         ViewportMessageRenderer.tick();
         FakeSubtitleInjector.tick();
         VeilShaderController.update();
@@ -207,8 +217,20 @@ public class StillHereClient {
 
     @SubscribeEvent
     public void onRenderGuiPost(RenderGuiEvent.Post event) {
+        // ViewportMessageRenderer coordinates layout frame, FakeSubtitleInjector, and all non-overlapping text slots!
         ViewportMessageRenderer.render(event.getGuiGraphics());
-        FakeSubtitleInjector.render(event.getGuiGraphics());
+        // Full-screen entity-on-screen jumpscares & visceral overlays render cleanly over HUD
+        EntityJumpscareOverlay.renderHud(event.getGuiGraphics());
+    }
+
+    @SubscribeEvent
+    public void onComputeFov(ViewportEvent.ComputeFov event) {
+        EntityJumpscareOverlay.applyFov(event);
+    }
+
+    @SubscribeEvent
+    public void onContainerScreenClosing(ScreenEvent.Closing event) {
+        EntityJumpscareOverlay.onContainerScreenClosing(event);
     }
 
     @SubscribeEvent
@@ -219,6 +241,7 @@ public class StillHereClient {
     @SubscribeEvent
     public void onTitleScreenRenderPre(ScreenEvent.Render.Pre event) {
         TitleScreenHandler.onRenderPre(event);
+        EntityJumpscareOverlay.onContainerScreenRenderPre(event);
     }
 
     @SubscribeEvent
@@ -298,22 +321,22 @@ public class StillHereClient {
         String dimPath = mc.level.dimension().location().getPath();
         if (StillHereMod.MOD_ID.equals(dimNs)) {
             switch (dimPath) {
-                case "old_house" -> { event.setNearPlaneDistance(3.5F); event.setFarPlaneDistance(19.0F); }
-                case "zero_light" -> { event.setNearPlaneDistance(1.2F); event.setFarPlaneDistance(11.5F); }
-                case "before_loaded" -> { event.setNearPlaneDistance(8.0F); event.setFarPlaneDistance(36.0F); }
-                // 4 Terrifying Jumpscare Dimensions
-                case "narrow_hall" -> { event.setNearPlaneDistance(1.5F); event.setFarPlaneDistance(13.0F); }
-                case "endless_basement" -> { event.setNearPlaneDistance(1.0F); event.setFarPlaneDistance(9.5F); }
-                case "attic" -> { event.setNearPlaneDistance(1.5F); event.setFarPlaneDistance(12.0F); }
-                case "static_clearing" -> { event.setNearPlaneDistance(3.0F); event.setFarPlaneDistance(16.0F); }
+                case "old_house" -> { event.setNearPlaneDistance(10.0F); event.setFarPlaneDistance(38.0F); }
+                case "zero_light" -> { event.setNearPlaneDistance(6.0F); event.setFarPlaneDistance(28.0F); }
+                case "before_loaded" -> { event.setNearPlaneDistance(14.0F); event.setFarPlaneDistance(54.0F); }
+                // 4 Terrifying Jumpscare Dimensions (readable low-light horror)
+                case "narrow_hall" -> { event.setNearPlaneDistance(7.0F); event.setFarPlaneDistance(30.0F); }
+                case "endless_basement" -> { event.setNearPlaneDistance(6.5F); event.setFarPlaneDistance(26.0F); }
+                case "attic" -> { event.setNearPlaneDistance(6.5F); event.setFarPlaneDistance(26.0F); }
+                case "static_clearing" -> { event.setNearPlaneDistance(10.0F); event.setFarPlaneDistance(36.0F); }
                 // 5 Nostalgic "Remembering the Past" Dimensions
-                case "treehouse" -> { event.setNearPlaneDistance(7.0F); event.setFarPlaneDistance(28.0F); }
-                case "last_campfire" -> { event.setNearPlaneDistance(4.0F); event.setFarPlaneDistance(21.0F); }
-                case "unpacked_bedroom" -> { event.setNearPlaneDistance(5.0F); event.setFarPlaneDistance(22.0F); }
-                case "quiet_pier" -> { event.setNearPlaneDistance(6.0F); event.setFarPlaneDistance(32.0F); }
-                case "old_swing" -> { event.setNearPlaneDistance(8.0F); event.setFarPlaneDistance(34.0F); }
-                // Whiteout (#87)
-                default -> { event.setNearPlaneDistance(3.0F); event.setFarPlaneDistance(16.0F); }
+                case "treehouse" -> { event.setNearPlaneDistance(14.0F); event.setFarPlaneDistance(48.0F); }
+                case "last_campfire" -> { event.setNearPlaneDistance(11.0F); event.setFarPlaneDistance(40.0F); }
+                case "unpacked_bedroom" -> { event.setNearPlaneDistance(12.0F); event.setFarPlaneDistance(42.0F); }
+                case "quiet_pier" -> { event.setNearPlaneDistance(14.0F); event.setFarPlaneDistance(52.0F); }
+                case "old_swing" -> { event.setNearPlaneDistance(16.0F); event.setFarPlaneDistance(54.0F); }
+                // Whiteout (#87) — v1.4.0: >= 50% fog reduction (was 3.0..16.0 -> now 38.0..68.0 blocks!)
+                default -> { event.setNearPlaneDistance(38.0F); event.setFarPlaneDistance(68.0F); }
             }
             event.setCanceled(true);
         } else if (ClientHorrorState.visualDurationTicks > 0 && ClientHorrorState.visualEffectId == 4) {
@@ -336,19 +359,19 @@ public class StillHereClient {
         String dimPath = mc.level.dimension().location().getPath();
         if (StillHereMod.MOD_ID.equals(dimNs)) {
             switch (dimPath) {
-                case "old_house" -> { event.setRed(0.57F); event.setGreen(0.55F); event.setBlue(0.53F); }
-                case "zero_light" -> { event.setRed(0.02F); event.setGreen(0.02F); event.setBlue(0.03F); }
+                case "old_house" -> { event.setRed(0.58F); event.setGreen(0.56F); event.setBlue(0.54F); }
+                case "zero_light" -> { event.setRed(0.07F); event.setGreen(0.08F); event.setBlue(0.10F); }
                 case "before_loaded" -> { event.setRed(0.76F); event.setGreen(0.86F); event.setBlue(0.98F); }
-                case "narrow_hall" -> { event.setRed(0.07F); event.setGreen(0.08F); event.setBlue(0.09F); }
-                case "endless_basement" -> { event.setRed(0.02F); event.setGreen(0.02F); event.setBlue(0.025F); }
-                case "attic" -> { event.setRed(0.09F); event.setGreen(0.08F); event.setBlue(0.07F); }
-                case "static_clearing" -> { event.setRed(0.24F); event.setGreen(0.18F); event.setBlue(0.19F); }
+                case "narrow_hall" -> { event.setRed(0.11F); event.setGreen(0.12F); event.setBlue(0.14F); }
+                case "endless_basement" -> { event.setRed(0.07F); event.setGreen(0.08F); event.setBlue(0.095F); }
+                case "attic" -> { event.setRed(0.13F); event.setGreen(0.11F); event.setBlue(0.10F); }
+                case "static_clearing" -> { event.setRed(0.26F); event.setGreen(0.21F); event.setBlue(0.22F); }
                 case "treehouse" -> { event.setRed(0.94F); event.setGreen(0.83F); event.setBlue(0.62F); }
-                case "last_campfire" -> { event.setRed(0.42F); event.setGreen(0.39F); event.setBlue(0.48F); }
+                case "last_campfire" -> { event.setRed(0.45F); event.setGreen(0.42F); event.setBlue(0.50F); }
                 case "unpacked_bedroom" -> { event.setRed(0.92F); event.setGreen(0.81F); event.setBlue(0.64F); }
                 case "quiet_pier" -> { event.setRed(0.86F); event.setGreen(0.68F); event.setBlue(0.72F); }
                 case "old_swing" -> { event.setRed(0.95F); event.setGreen(0.89F); event.setBlue(0.75F); }
-                default -> { event.setRed(0.96F); event.setGreen(0.97F); event.setBlue(0.96F); }
+                default -> { event.setRed(0.95F); event.setGreen(0.96F); event.setBlue(0.96F); }
             }
         } else if (ClientHorrorState.visualDurationTicks > 0 && ClientHorrorState.visualEffectId == 4) {
             event.setRed(0.953F);
@@ -374,6 +397,7 @@ public class StillHereClient {
             event.setRoll((float) (Math.sin(t * 2.7) * 2.2));
             event.setPitch(event.getPitch() + (float) (Math.cos(t * 3.1) * 0.9));
         }
+        EntityJumpscareOverlay.applyCameraAngles(event);
     }
 
     @SubscribeEvent
@@ -397,6 +421,7 @@ public class StillHereClient {
         ClientHorrorState.visualEffectId = 0;
         ClientHorrorState.visualIntensity = 0.0f;
         ClientHorrorState.skyFlipTicks = 0;
+        EntityJumpscareOverlay.reset();
         VeilShaderController.disableSafely();
     }
 
@@ -410,6 +435,7 @@ public class StillHereClient {
         }
         TitleScreenHandler.resetAudioFlag();
         ClientHorrorState.resetOnDisconnect();
+        EntityJumpscareOverlay.reset();
         ViewportMessageRenderer.clear();
         FakeSubtitleInjector.clear();
         VeilShaderController.disableSafely();

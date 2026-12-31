@@ -1,0 +1,18 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#stillhere:has_structure/liminal_overworld",
+  "spawners": [
+    {
+      "type": "stillhere:seen",
+      "weight": 14,
+      "minCount": 1,
+      "maxCount": 1
+    },
+    {
+      "type": "stillhere:unseen",
+      "weight": 12,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}

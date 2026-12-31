@@ -111,21 +111,31 @@ public final class EventDirector {
             }
         }
 
-        // Regular event pacing scaled by phase & PacePreset
+        // Regular event pacing scaled by phase & PacePreset (v1.4.0 tightened high-Terror cadence!)
         long baseInterval = switch (data.getPhase()) {
-            case 0 -> 20 * 95;
-            case 1 -> 20 * 115;
-            case 2 -> 20 * 155;
-            case 3 -> 20 * 200;
-            default -> 20 * 240;
+            case 0 -> 20 * 70;
+            case 1 -> 20 * 80;
+            case 2 -> 20 * 115;
+            case 3 -> 20 * 155;
+            default -> 20 * 210;
         };
-        long scaledInterval = Math.max(20 * 45L, (long) (baseInterval / StillHereConfig.pace().paceMultiplier));
+        long scaledInterval = Math.max(20 * 35L, (long) (baseInterval / StillHereConfig.pace().paceMultiplier));
         if (now - data.getLastEventTick() < scaledInterval) return;
 
         EventPool.Entry chosen = pickWeightedEvent(level, player, data, now);
         if (chosen != null) {
             EventRegistry.trigger(player, chosen.id());
-            long mercy = (data.getPhase() <= 1) ? 20 * (120 + RNG.nextInt(90)) : 20 * (170 + RNG.nextInt(120));
+            // Rare Double-Wave / Fake-Relief Scare: quiet 3.5-5s lull -> brutal second jumpscare right behind player's turn!
+            if (StillHereConfig.pace().allowAcuteSnaps && !player.isCreative() && data.getPhase() <= 2
+                    && (chosen.isAcuteSnap() || chosen.pool() == EventPool.A_MICRO_ANOMALY)
+                    && RNG.nextDouble() < (data.getTerror() >= 60.0 ? 0.28 : 0.18)) {
+                ActiveHorrorScenarios.startDoubleWave(player);
+            }
+            // Compressed default Mercy Windows on Standard Fast Burn: 1.5-4.0 min (90-240s) in high-Terror phases!
+            boolean highTerror = data.getPhase() <= 1 || data.getTerror() >= 55.0;
+            long mercy = highTerror
+                    ? 20L * (90 + RNG.nextInt(150))   // 1.5 - 4.0 minutes
+                    : 20L * (120 + RNG.nextInt(120)); // 2.0 - 4.0 minutes
             data.setMercyWindowTicks((long) (mercy / Math.max(0.5, StillHereConfig.pace().paceMultiplier)));
         }
     }
@@ -163,12 +173,16 @@ public final class EventDirector {
 
         return switch (id) {
             // Sky / horizon / outdoor-only events
-            case 6, 9, 13, 15, 16, 33, 35, 36, 39, 52, 90, 94, 104, 117 -> outdoors;
+            case 6, 9, 13, 15, 16, 33, 35, 36, 39, 52, 90, 94, 104, 117, 132, 137 -> outdoors;
             // Cave / underground-only events
-            case 8, 106 -> underground || indoors;
+            case 8, 106, 130 -> underground || indoors;
             // Window / indoor-flavored events
-            case 10, 47, 51, 77, 80, 108, 110 -> indoors || SafePlacementHelper.findNearestDoor(level, bp, 12).isPresent()
+            case 10, 47, 51, 77, 80, 108, 110, 133 -> indoors || SafePlacementHelper.findNearestDoor(level, bp, 12).isPresent()
                     || SafePlacementHelper.findNearestGlass(level, bp, 12).isPresent();
+            // Darkness-biased extreme horror triggers (#128, #134, #135)
+            case 128, 134 -> level.getMaxLocalRawBrightness(bp) <= 9 || night || underground;
+            case 135 -> night || indoors || SafePlacementHelper.findNearestBlock(level, bp, 10,
+                    st -> st.getBlock() instanceof net.minecraft.world.level.block.BedBlock).isPresent();
             // Water/ice proximity events
             case 75, 114 -> SafePlacementHelper.isNearWater(level, bp, 10);
             // Ladder event only when actually near ladders or climbing
@@ -186,17 +200,19 @@ public final class EventDirector {
         int p = d.getPhase();
         int w = 1;
         if (p <= 1) {
-            if (e.pool() == EventPool.G_ACUTE_SNAP || e.pool() == EventPool.J_DARK_PSYCH_SNAP || e.pool() == EventPool.K_BROKEN_SCRIPT) w = 6;
+            if (e.pool() == EventPool.G_ACUTE_SNAP || e.pool() == EventPool.J_DARK_PSYCH_SNAP || e.pool() == EventPool.K_BROKEN_SCRIPT) w = 10;
             else if (e.pool() == EventPool.A_MICRO_ANOMALY || e.pool() == EventPool.F_AUDIO_ANOMALY) w = 3;
         } else if (p == 2) {
-            if (e.pool() == EventPool.H_DONT_LEAVE_ME || e.pool() == EventPool.C_CHAT_UI_FOURTH_WALL || e.pool() == EventPool.E_WORLD_GEOMETRY) w = 5;
+            if (e.pool() == EventPool.G_ACUTE_SNAP || e.pool() == EventPool.J_DARK_PSYCH_SNAP) w = 6;
+            else if (e.pool() == EventPool.H_DONT_LEAVE_ME || e.pool() == EventPool.C_CHAT_UI_FOURTH_WALL || e.pool() == EventPool.E_WORLD_GEOMETRY) w = 5;
             if (d.getGuilt() >= 35.0 && e.pool() == EventPool.L_OVERWHELMING_GUILT) w = 6;
             if (d.getCling() >= 45.0 && e.pool() == EventPool.H_DONT_LEAVE_ME) w = 7;
         } else {
             if (e.pool() == EventPool.L_OVERWHELMING_GUILT || e.pool() == EventPool.D_EXISTENTIAL_CRISIS) w = 8;
             else if (e.pool() == EventPool.I_DEEP_NOSTALGIA || e.pool() == EventPool.B_NOSTALGIC) w = 5;
-            else if (e.isAcuteSnap()) w = 1;
+            else if (e.isAcuteSnap()) w = 3;
         }
+        if (e.id() >= 128 && e.id() <= 137) w += 2;
         if (!d.hasTriggeredEvent(e.id())) w += 2;
         return w;
     }

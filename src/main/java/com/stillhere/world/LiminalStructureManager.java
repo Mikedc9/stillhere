@@ -1,5 +1,6 @@
 package com.stillhere.world;
 
+import com.stillhere.StillHereMod;
 import com.stillhere.audio.SoundDirector;
 import com.stillhere.core.ModBlocks;
 import com.stillhere.core.ModItems;
@@ -15,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
@@ -36,9 +38,13 @@ import net.minecraft.world.level.block.RedstoneWallTorchBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.WallBannerBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -93,6 +99,10 @@ public final class LiminalStructureManager {
                 registerZone("corrupted_player_echo", origin, exit, 16);
                 yield true;
             }
+            // v1.4.0 — Structure #26: Lived-in 2-story survival player base + fenced farm
+            case "abandoned_player_base" -> {
+                yield buildAbandonedPlayerBase(level, origin, exit);
+            }
             default -> false;
         };
     }
@@ -109,11 +119,12 @@ public final class LiminalStructureManager {
         // Missing NW roof corner (signature unfinished house motif)
         level.setBlock(o.offset(1, 5, 1), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(o.offset(2, 5, 1), Blocks.AIR.defaultBlockState(), 3);
-        // 5-bit binary torch row along east wall (1, 0, 1, 1, 0) + sign hinting +412, +1024
+        // 5-bit binary wall-torch row along east wall (1, 0, 1, 1, 0), attached cleanly to x=9 oak wall!
         int[] bits = {1, 0, 1, 1, 0};
         for (int i = 0; i < bits.length; i++) {
             if (bits[i] == 1) {
-                level.setBlock(o.offset(8, 2, 3 + i * 2), Blocks.TORCH.defaultBlockState(), 3);
+                level.setBlock(o.offset(8, 2, 3 + i * 2),
+                        Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.WEST), 3);
             }
         }
         level.setBlock(o.offset(2, 1, 4), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
@@ -219,7 +230,7 @@ public final class LiminalStructureManager {
         // Bed, furnace, jukebox, and hidden chest with tape_04_sunday disc
         level.setBlock(o.offset(1, 1, 4), Blocks.FURNACE.defaultBlockState(), 3);
         level.setBlock(o.offset(5, 1, 5), Blocks.JUKEBOX.defaultBlockState(), 3);
-        level.setBlock(o.offset(3, 3, 3), Blocks.LANTERN.defaultBlockState(), 3);
+        level.setBlock(o.offset(3, 3, 3), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
         WorldSignHelper.placeChest(level, o.offset(4, 1, 5), List.of(
                 new ItemStack(ModItems.TAPE_04_SUNDAY_DISC.get()),
                 new ItemStack(ModItems.FORGOTTEN_PAGE.get())
@@ -259,8 +270,9 @@ public final class LiminalStructureManager {
                 }
             }
         }
-        level.setBlock(o.offset(4, 3, 4), Blocks.WHITE_BANNER.defaultBlockState(), 3);
-        level.setBlock(o.offset(7, 3, 6), Blocks.WHITE_BANNER.defaultBlockState(), 3);
+        // Wall-mounted banners attached solidly to west (x=0) and east (x=11) stone-brick walls (zero floating banners!)
+        level.setBlock(o.offset(1, 3, 4), Blocks.WHITE_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.EAST), 3);
+        level.setBlock(o.offset(10, 3, 6), Blocks.WHITE_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.WEST), 3);
         level.setBlock(o.offset(5, 4, 5), Blocks.REDSTONE_LAMP.defaultBlockState(), 3);
         NullChunkEntity nc = ModEntities.NULL_CHUNK.get().create(level);
         if (nc != null) {
@@ -287,24 +299,26 @@ public final class LiminalStructureManager {
         registerZone("half_crossing", o, exit, 24);
     }
 
-    // 9. dock_00 (Unloaded Horizon Dock — mirror-flat water, oak pier, THE_HOST waiting serenely)
+    // 9. dock_00 (Unloaded Horizon Dock — enclosed dry-rimmed stone mirror basin, oak pier, THE_HOST waiting serenely)
     private static void buildDock00(ServerLevel level, BlockPos o, BlockPos exit) {
         for (int x = -10; x <= 10; x++) {
             for (int z = 0; z <= 22; z++) {
+                boolean rim = Math.abs(x) == 10 || z == 0 || z == 22;
                 level.setBlock(o.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
-                level.setBlock(o.offset(x, 0, z), Blocks.WATER.defaultBlockState(), 3);
+                level.setBlock(o.offset(x, 0, z), rim ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.WATER.defaultBlockState(), 3);
                 level.setBlock(o.offset(x, 1, z), Blocks.AIR.defaultBlockState(), 3);
             }
         }
-        // Oak pier
+        // Oak pier with full oak plank pedestal under the sign at (0, 1, 13) so sign sits flush with zero air gap
         for (int z = 0; z <= 14; z++) {
             for (int x = -1; x <= 1; x++) {
-                level.setBlock(o.offset(x, 1, z), Blocks.OAK_SLAB.defaultBlockState(), 3);
+                BlockState plank = (x == 0 && z == 13) ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.OAK_SLAB.defaultBlockState();
+                level.setBlock(o.offset(x, 1, z), plank, 3);
             }
         }
         level.setBlock(o.offset(-1, 2, 0), Blocks.OAK_FENCE.defaultBlockState(), 3);
         level.setBlock(o.offset(1, 2, 0), Blocks.OAK_FENCE.defaultBlockState(), 3);
-        level.setBlock(o.offset(-1, 3, 0), Blocks.LANTERN.defaultBlockState(), 3);
+        level.setBlock(o.offset(-1, 3, 0), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
         WorldSignHelper.placeSign(level, o.offset(0, 2, 13), 8, "You walked", "all the way", "to the edge.", "");
 
         // Spawn THE_HOST standing calmly on mirror-flat water at the far end of the pier
@@ -405,11 +419,14 @@ public final class LiminalStructureManager {
             level.setBlock(o.offset(x, 3, 15), Blocks.GREEN_TERRACOTTA.defaultBlockState(), 3);
             level.setBlock(o.offset(x, 1, 15), Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP), 3);
         }
+        // Solid stripped oak teacher's podium beneath the "attendance: 1" sign (zero air gap!)
+        level.setBlock(o.offset(6, 1, 14), Blocks.STRIPPED_OAK_LOG.defaultBlockState(), 3);
         WorldSignHelper.placeSign(level, o.offset(6, 2, 14), 8, "", "attendance: 1", "", "");
+        // All 6 rows of oak stair chairs face directly toward the chalkboard at z=15 (high backrest on NORTH / -Z)!
         for (int row = 0; row < 6; row++) {
             int z = 3 + row * 2;
             for (int x : new int[]{3, 4, 8, 9}) {
-                level.setBlock(o.offset(x, 1, z), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
+                level.setBlock(o.offset(x, 1, z), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH), 3);
             }
         }
         placeDoor(level, o.offset(6, 1, 0), Direction.SOUTH);
@@ -429,7 +446,7 @@ public final class LiminalStructureManager {
         }
         placeDoor(level, base.offset(0, 1, -2), Direction.SOUTH);
         level.setBlock(base.offset(-1, 1, 1), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
-        level.setBlock(base.offset(0, 3, 1), Blocks.TORCH.defaultBlockState(), 3);
+        level.setBlock(base.offset(0, 3, 1), Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.NORTH), 3);
         ItemStack wornPick = new ItemStack(Items.WOODEN_PICKAXE);
         wornPick.setDamageValue(Math.max(1, wornPick.getMaxDamage() - 10));
         WorldSignHelper.placeChest(level, base.offset(1, 1, 1), List.of(
@@ -537,6 +554,8 @@ public final class LiminalStructureManager {
         }
         level.setBlock(cellar.offset(2, 0, 15), Blocks.LIGHT_BLUE_TERRACOTTA.defaultBlockState(), 3);
         level.setBlock(cellar.offset(2, 0, 16), Blocks.ORANGE_TERRACOTTA.defaultBlockState(), 3);
+        // Solid stone brick ledge beneath sign so it never floats over water
+        level.setBlock(cellar.offset(2, 1, 17), Blocks.MOSSY_STONE_BRICKS.defaultBlockState(), 3);
         WorldSignHelper.placeSign(level, cellar.offset(2, 2, 17), 8, "old_friend:", "still down", "here?", "");
         // Vertical well shaft rising to surface
         for (int y = 3; y <= 13; y++) {
@@ -605,6 +624,10 @@ public final class LiminalStructureManager {
         }
         level.setBlock(o.offset(3, 3, 1), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(o.offset(3, 4, 1), Blocks.AIR.defaultBlockState(), 3);
+        // Porch awning overhang at y=6, z=0 so both hanging lantern and chain attach solidly above!
+        for (int x = 1; x <= 5; x++) {
+            level.setBlock(o.offset(x, 6, 0), Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+        }
         // Boots implied by two dark slabs by the door + one live lantern, one dead chain
         level.setBlock(o.offset(2, 3, 0), Blocks.DARK_OAK_SLAB.defaultBlockState(), 3);
         level.setBlock(o.offset(4, 3, 0), Blocks.DARK_OAK_SLAB.defaultBlockState(), 3);
@@ -623,6 +646,8 @@ public final class LiminalStructureManager {
     // 20. memory_mailbox_row (Dead End Mailboxes — 4th chest bears player's own username!)
     private static void buildMemoryMailboxRow(ServerLevel level, ServerPlayer player, BlockPos o, BlockPos exit) {
         for (int z = 0; z < 14; z++) {
+            level.setBlock(o.offset(0, 0, z), Blocks.COARSE_DIRT.defaultBlockState(), 3);
+            level.setBlock(o.offset(1, 0, z), Blocks.COARSE_DIRT.defaultBlockState(), 3);
             for (int x = 2; x <= 4; x++) level.setBlock(o.offset(x, 0, z), Blocks.GRAVEL.defaultBlockState(), 3);
         }
         String[] notes = {"be on soon", "busy all week", "maybe next weekend"};
@@ -708,13 +733,16 @@ public final class LiminalStructureManager {
                 BlockPos step = side == 0 ? o.offset(2, y, 3) : side == 1 ? o.offset(3, y, 2) : side == 2 ? o.offset(4, y, 3) : o.offset(3, y, 4);
                 level.setBlock(step, Blocks.OAK_SLAB.defaultBlockState(), 3);
                 if (y % 2 == 1) {
-                    WorldSignHelper.placeSign(level, o.offset(1, y, 3), 4, "|||| ||||", "|||| ||||", "no boats", "");
+                    // Attach tally signs cleanly as wall signs to solid west wall (x=0) so zero signs float!
+                    WorldSignHelper.placeWallSign(level, o.offset(1, y, 3), Direction.EAST, "|||| ||||", "|||| ||||", "no boats", "");
                 }
             }
         }
         level.setBlock(o.offset(3, 1, 0), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(o.offset(3, 2, 0), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(o.offset(3, 11, 3), Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false), 3);
+        // Solid cobblestone ledge beneath top beacon sign
+        level.setBlock(o.offset(3, 10, 1), Blocks.COBBLESTONE.defaultBlockState(), 3);
         WorldSignHelper.placeSign(level, o.offset(3, 11, 1), 0, "still", "watching", "the water.", "");
         registerZone("hollow_lighthouse", o.offset(3, 2, 3), exit, 18);
     }
@@ -742,6 +770,19 @@ public final class LiminalStructureManager {
         WorldSignHelper.placeChest(level, base.offset(1, 1, 5), List.of(diary, new ItemStack(Items.TORCH, 2), new ItemStack(Items.APPLE, 1)));
         WorldSignHelper.placeSign(level, base.offset(3, 1, 5), 8, "nobody will", "ever find", "this base.", "");
         registerZone("childhood_bunker", base.offset(3, 2, 3), exit, 14);
+    }
+
+    // 26. abandoned_player_base (v1.4.0 2-story lofted timber player base + 3 enchanted armor stands + fenced survival farm)
+    private static boolean buildAbandonedPlayerBase(ServerLevel level, BlockPos o, BlockPos exit) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(StillHereMod.MOD_ID, "abandoned_player_base");
+        var opt = level.getStructureManager().get(id);
+        if (opt.isEmpty()) return false;
+        StructurePlaceSettings settings = new StructurePlaceSettings()
+                .setIgnoreEntities(false)
+                .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
+        opt.get().placeInWorld(level, o, o, settings, level.getRandom(), 2);
+        registerZone("abandoned_player_base", o.offset(11, 2, 8), exit, 24);
+        return true;
     }
 
     private static void placeDoor(ServerLevel level, BlockPos pos, Direction facing) {
@@ -798,7 +839,8 @@ public final class LiminalStructureManager {
                     // Check if all 5 torches were extinguished (psychological escape + ARG Layer 4 step!)
                     int lit = 0;
                     for (int i = 0; i < 5; i++) {
-                        if (level.getBlockState(z.origin.offset(8, 2, 3 + i * 2)).is(Blocks.TORCH)) lit++;
+                        BlockState ts = level.getBlockState(z.origin.offset(8, 2, 3 + i * 2));
+                        if (ts.is(Blocks.TORCH) || ts.is(Blocks.WALL_TORCH)) lit++;
                     }
                     if (lit == 0 && !data.isHouseLoopExtinguished()) {
                         data.setHouseLoopExtinguished(true);
@@ -886,6 +928,26 @@ public final class LiminalStructureManager {
                     if (p.getY() <= z.origin.getY() + 3 && level.getGameTime() % 240 == 0) {
                         StillHereNetworking.sendFakeSubtitle(player, "old_friend whispers down the tunnel", 0, 0, 1, 70);
                         SoundDirector.playSfx(player, ModSounds.SFX_MUFFLED_CRYING.get(), 0.5f, 0.95f);
+                    }
+                }
+                case "abandoned_player_base" -> {
+                    // Rare dusk/night watcher (OUTLINE, SEEN, or UNSEEN) standing quietly near the farm fence!
+                    long tod = level.getDayTime() % 24000L;
+                    if (tod >= 12000L && level.getGameTime() % 480 == 0 && level.getRandom().nextInt(3) == 0) {
+                        BlockPos fenceWatch = SafePlacementHelper.findSafeGround(level, z.origin.offset(12, 0, -6), 4);
+                        if (SafePlacementHelper.enforceEntityCap(level, player) && fenceWatch.distSqr(p) > 36.0) {
+                            int pick = level.getRandom().nextInt(3);
+                            var watcher = switch (pick) {
+                                case 0 -> ModEntities.SEEN.get().create(level);
+                                case 1 -> ModEntities.UNSEEN.get().create(level);
+                                default -> ModEntities.OUTLINE.get().create(level);
+                            };
+                            if (watcher != null) {
+                                watcher.moveTo(fenceWatch.getX() + 0.5, fenceWatch.getY(), fenceWatch.getZ() + 0.5, 0.0F, 0.0F);
+                                level.addFreshEntity(watcher);
+                                StillHereNetworking.sendFakeSubtitle(player, "Someone stands beside the farm fence", 0.5, 0, 0.5, 60);
+                            }
+                        }
                     }
                 }
                 default -> {}

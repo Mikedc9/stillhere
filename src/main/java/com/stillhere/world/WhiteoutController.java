@@ -51,23 +51,31 @@ public final class WhiteoutController {
         // 2-frame white flash snap
         StillHereNetworking.syncStateWithTransient(player, data, 0, 2, 1.0f, 6, false, 0, 0, 0, false);
 
-        // Stamp flat Beta scenery (sparse oak trees + small cobalt water pond) around (0, 1, 0)
+        // Stamp flat Beta scenery (sparse oak trees + cobalt creek/pond) visible clearly across the 38-68 block white haze
         int surfaceY = 1; // min_y=-64, layers: 1 bedrock (-64) + 63 dirt (-63..-1) + 1 beta_grass (0) -> stand at Y=1
         BlockPos origin = new BlockPos(0, surfaceY, 0);
-        for (int dx = -4; dx <= 4; dx++) {
-            for (int dz = -4; dz <= 4; dz++) {
+        // Clear stale BlankPlayer entities before starting a new whiteout session
+        for (var old : whiteout.getEntitiesOfClass(BlankPlayerEntity.class, new net.minecraft.world.phys.AABB(-120, -4, -120, 120, 32, 120))) {
+            old.discard();
+        }
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 32; dz++) {
                 whiteout.setBlock(new BlockPos(dx, surfaceY - 1, dz), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
             }
         }
-        // Sparse Beta oak trees around fog ring
-        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(11, 0, 9));
-        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(-12, 0, 7));
-        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(8, 0, -14));
-        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(-10, 0, -11));
-        // Small cobalt water pond
-        for (int dx = 4; dx <= 7; dx++) {
-            for (int dz = -3; dz <= 0; dz++) {
-                whiteout.setBlock(new BlockPos(dx, surfaceY - 1, dz), Blocks.WATER.defaultBlockState(), 3);
+        // Sparse Beta oak trees around the wider fog ring (14-34 blocks out so they silhouette cleanly in the thinner haze)
+        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(14, 0, 14));
+        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(-15, 0, 12));
+        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(18, 0, 29));
+        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(-19, 0, 28));
+        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(12, 0, -16));
+        WorldSignHelper.placeSimpleBetaTree(whiteout, origin.offset(-14, 0, -13));
+        // Cobalt Beta river/pond gleaming beside the clearing
+        for (int dx = 5; dx <= 10; dx++) {
+            for (int dz = -4; dz <= 10; dz++) {
+                if (Math.abs(dx - 7.5) + Math.abs(dz - 3.0) * 0.45 <= 4.2) {
+                    whiteout.setBlock(new BlockPos(dx, surfaceY - 1, dz), Blocks.WATER.defaultBlockState(), 3);
+                }
             }
         }
 
@@ -83,10 +91,10 @@ public final class WhiteoutController {
         ServerPlayer moved = (ServerPlayer) player.changeDimension(transition);
         if (moved == null) moved = player;
 
-        // Spawn BLANK_PLAYER standing motionless at the 15-block white fog edge ahead (+Z)
+        // Spawn BLANK_PLAYER standing motionless 26 blocks ahead (+Z), silhouetted clearly through the thinner white fog
         BlankPlayerEntity chaser = ModEntities.BLANK_PLAYER.get().create(whiteout);
         if (chaser != null) {
-            chaser.moveTo(0.5, surfaceY, 15.5, 180.0F, 0.0F);
+            chaser.moveTo(0.5, surfaceY, 26.5, 180.0F, 0.0F);
             chaser.setWhiteoutChaser(true);
             whiteout.addFreshEntity(chaser);
         }

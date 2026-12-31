@@ -47,12 +47,12 @@ void main() {
         col = texture(DiffuseSampler0, clamp(uv, 0.001, 0.999)).rgb;
     }
 
-    // 3. Milky Beta Whiteout fog boost using depth buffer
+    // 3. Milky Beta Whiteout fog boost using depth buffer (v1.4.0: >= 50% thinner so distant Beta landmarks & entities stay legible)
     if (uWhiteoutFog > 0.001) {
         float depth = texture(DiffuseDepthSampler, clamp(uv, 0.001, 0.999)).r;
-        float fogFactor = smoothstep(0.86, 0.995, depth) * uWhiteoutFog;
+        float fogFactor = smoothstep(0.945, 0.9985, depth) * uWhiteoutFog;
         vec3 milk = vec3(0.95, 0.96, 0.95);
-        col = mix(col, milk, clamp(fogFactor, 0.0, 0.94));
+        col = mix(col, milk, clamp(fogFactor, 0.0, 0.46));
     }
 
     // 4. Progressive Stage 0-4 desaturation
@@ -86,12 +86,16 @@ void main() {
         col += vec3(grain);
     }
 
-    // 8. Oppressive Stage 0-4 vignette
+    // 8. Oppressive Stage 0-4 vignette (v1.4.0: clamped dark-crush curve so shadows never collapse to pure #000000)
     if (uVignette > 0.001) {
         vec2 centered = texCoord - 0.5;
         float dist = length(centered) * 1.414;
-        float vig = smoothstep(0.45, 1.25, dist) * clamp(uVignette, 0.0, 0.92);
+        float vig = smoothstep(0.52, 1.32, dist) * clamp(uVignette, 0.0, 0.62);
         col *= (1.0 - vig);
+        if (uStrobeInvert < 0.05) {
+            vec3 shadowFloor = vec3(0.024, 0.026, 0.030) * (1.0 - vig * 0.45);
+            col = max(col, mix(col, shadowFloor, 0.55));
+        }
     }
 
     fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);

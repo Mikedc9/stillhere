@@ -23,6 +23,8 @@ public class PlayerHorrorProfile {
     private int pauseCount = 0;
     private int quitAttempts = 0;
     private int entityAttackCount = 0;
+    private int unseenEncounterCount = 0;
+    private long seenCooldownUntilTick = 0L;
 
     // Per-player saved teleport return anchor (all 13 stillhere dimensions!)
     private boolean hasTeleportReturn = false;
@@ -69,6 +71,13 @@ public class PlayerHorrorProfile {
     public int getEntityAttackCount() { return entityAttackCount; }
     public void incrementEntityAttackCount() { this.entityAttackCount++; }
 
+    public int getUnseenEncounterCount() { return unseenEncounterCount; }
+    public int incrementUnseenEncounterCount() { this.unseenEncounterCount++; return this.unseenEncounterCount; }
+    public void resetUnseenEncounterCount() { this.unseenEncounterCount = 0; }
+
+    public long getSeenCooldownUntilTick() { return seenCooldownUntilTick; }
+    public void setSeenCooldownUntilTick(long tick) { this.seenCooldownUntilTick = Math.max(0L, tick); }
+
     public void setTeleportReturn(String dimId, double x, double y, double z, float yaw, float pitch) {
         this.hasTeleportReturn = true;
         this.returnDim = dimId;
@@ -112,6 +121,8 @@ public class PlayerHorrorProfile {
         tag.putInt("pauseCount", pauseCount);
         tag.putInt("quitAttempts", quitAttempts);
         tag.putInt("entityAttackCount", entityAttackCount);
+        tag.putInt("unseenEncounterCount", unseenEncounterCount);
+        tag.putLong("seenCooldownUntilTick", seenCooldownUntilTick);
         tag.putBoolean("hasTeleportReturn", hasTeleportReturn);
         tag.putString("activeTeleportKind", activeTeleportKind);
         tag.putString("returnDim", returnDim);
@@ -136,6 +147,8 @@ public class PlayerHorrorProfile {
         p.pauseCount = tag.getInt("pauseCount");
         p.quitAttempts = tag.getInt("quitAttempts");
         p.entityAttackCount = tag.getInt("entityAttackCount");
+        p.unseenEncounterCount = tag.getInt("unseenEncounterCount");
+        p.seenCooldownUntilTick = tag.getLong("seenCooldownUntilTick");
         p.hasTeleportReturn = tag.getBoolean("hasTeleportReturn");
         if (tag.contains("activeTeleportKind")) p.activeTeleportKind = tag.getString("activeTeleportKind");
         if (tag.contains("returnDim")) p.returnDim = tag.getString("returnDim");

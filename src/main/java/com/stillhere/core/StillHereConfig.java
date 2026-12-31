@@ -39,6 +39,10 @@ public final class StillHereConfig {
         public final ModConfigSpec.BooleanValue enableQuitInterception;
         public final ModConfigSpec.BooleanValue allowLethalEvents;
         public final ModConfigSpec.EnumValue<DeathInventoryMode> deathInventoryMode;
+        public final ModConfigSpec.IntValue seenUnseenDespawnTicks;
+        public final ModConfigSpec.DoubleValue seenBaseDamage;
+        public final ModConfigSpec.DoubleValue seenMaxCorruptionBonusDamage;
+        public final ModConfigSpec.IntValue unseenUnseenDespawnTicks;
 
         public enum DeathInventoryMode {
             KEEP_INVENTORY,
@@ -89,6 +93,22 @@ public final class StillHereConfig {
                             "GRAVE_CHEST: Store items safely in a chest at your bed/spawn",
                             "VANILLA_DROP: Standard hardcore vanilla item drops")
                     .defineEnum("deathInventoryMode", DeathInventoryMode.KEEP_INVENTORY);
+
+            seenUnseenDespawnTicks = builder
+                    .comment("Ticks SEEN silently vanishes after if not looked at (default 170 = 8.5s; 140-200 = 7-10s).")
+                    .defineInRange("seenUnseenDespawnTicks", 170, 80, 600);
+
+            seenBaseDamage = builder
+                    .comment("Base non-lethal HP damage dealt by SEEN at 0% Corruption (default 2.0 HP = 1 heart; never kills).")
+                    .defineInRange("seenBaseDamage", 2.0, 1.0, 10.0);
+
+            seenMaxCorruptionBonusDamage = builder
+                    .comment("Additional HP damage dealt by SEEN at 100% Corruption (default 14.0 -> 16 HP at 100%, strictly clamped >= 1 HP).")
+                    .defineInRange("seenMaxCorruptionBonusDamage", 14.0, 4.0, 20.0);
+
+            unseenUnseenDespawnTicks = builder
+                    .comment("Ticks UNSEEN silently vanishes after if not looked at (default 170 = 8.5s; 140-200 = 7-10s).")
+                    .defineInRange("unseenUnseenDespawnTicks", 170, 80, 600);
 
             builder.pop();
         }

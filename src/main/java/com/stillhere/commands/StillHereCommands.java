@@ -33,14 +33,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Comprehensive v1.2.0 dev/testing command suite: /stillhere ...
- * Supports all 127 events, 13 teleport dimensions, 25 structures, 12 glitched blocks,
- * 21 Corruption features + Stages 0-4, 26 OST tracks, Field Journal, and Lethality controls.
+ * Comprehensive v1.4.0 dev/testing command suite: /stillhere ...
+ * Supports all 137 events, 13 teleport dimensions, 26 structures, 8 entities (incl. SEEN & UNSEEN),
+ * full-screen entity jumpscare previews, 12 glitched blocks, 21 Corruption features + Stages 0-4,
+ * 26 OST tracks, Field Journal, and Lethality controls.
  */
 public final class StillHereCommands {
     private static final List<String> METER_NAMES = List.of("terror", "ache", "guilt", "cling", "corruption");
     private static final List<String> ENTITY_NAMES = List.of(
-            "outline", "blank_player", "remember", "null_chunk", "old_friend", "the_host"
+            "outline", "blank_player", "remember", "null_chunk", "old_friend", "the_host", "seen", "unseen"
     );
     private static final List<String> STRUCTURE_NAMES = List.of(
             "house_loop", "shallow_basin", "hallway_09", "descent_spiral", "basement_cutout",
@@ -49,7 +50,7 @@ public final class StillHereCommands {
             "empty_sandstone_hall", "one_street_town", "overgrown_greenhouse", "flooded_cellar_well",
             "broken_bridge_archive", "the_forgotten_dockhouse", "memory_mailbox_row",
             "old_server_spawn_platform", "the_unfinished_fence_farm", "hollow_lighthouse",
-            "childhood_bunker", "corrupted_player_echo"
+            "childhood_bunker", "corrupted_player_echo", "abandoned_player_base"
     );
     private static final List<String> TELEPORT_NAMES = List.of(
             "whiteout", "old_house", "zero_light", "before_loaded",
@@ -84,9 +85,9 @@ public final class StillHereCommands {
                         default -> StillHereConfig.COMMON.allowLethalEvents.get() ? "ON" : "OFF (config)";
                     };
                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "[stillhere v1.3.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
+                            "[stillhere v1.4.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
                             "Meters -> Terror: %.1f | Ache: %.1f | Guilt: %.1f | Cling: %.1f | Corruption: %.1f%%%n" +
-                            "Events fired: %d/127 | Structures: %d/25 | Realms: %d/13 | Empathy: %d%n" +
+                            "Events fired: %d/137 | Structures: %d/26 | Realms: %d/13 | Empathy: %d%n" +
                             "Lethality: %s | InvMode: %s | Post-Death Mercy remaining: %ds",
                             d.getPhase(), d.getCorruptionStage(), d.getClingBand().name(),
                             StillHereConfig.pace().name(), d.getClosureMode().name(),
@@ -183,12 +184,12 @@ public final class StillHereCommands {
                                     return 1;
                                 })))
 
-                // /stillhere event <1-127> & /stillhere force <1-127>
+                // /stillhere event <1-137> & /stillhere force <1-137>
                 .then(Commands.literal("event")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 127))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 137))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
                 .then(Commands.literal("force")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 127))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 137))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
 
                 // /stillhere teleport <all 13 realms | exit>
@@ -257,7 +258,7 @@ public final class StillHereCommands {
                         .then(Commands.literal("status").executes(ctx -> {
                             StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
                             ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                                    "[stillhere] Journal -> Structures: %d/25 | Realms: %d/13 | Notes: %d | Empathy: %d",
+                                    "[stillhere] Journal -> Structures: %d/26 | Realms: %d/13 | Notes: %d | Empathy: %d",
                                     d.getDiscoveredStructures().size(), d.getVisitedRealms().size(),
                                     d.getJournalNotes().size(), d.getEmpathyCount())), false);
                             return 1;
@@ -301,6 +302,43 @@ public final class StillHereCommands {
                             )), false);
                             return 1;
                         })))
+
+                // /stillhere entity unseen <status|reset>
+                .then(Commands.literal("entity")
+                        .then(Commands.literal("unseen")
+                                .then(Commands.literal("status").executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    StillHereSavedData d = StillHereSavedData.get(player.server);
+                                    int count = d.getProfile(player).getUnseenEncounterCount();
+                                    float nextDmg = com.stillhere.entities.UnseenEntity.computeUnseenDamage(count + 1);
+                                    ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                                            "[stillhere] UNSEEN encounters for %s: %d | Next hit damage: %.1f HP (%.1f hearts)",
+                                            player.getGameProfile().getName(), count, nextDmg, nextDmg / 2.0f)), false);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("reset").executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    StillHereSavedData d = StillHereSavedData.get(player.server);
+                                    d.getProfile(player).resetUnseenEncounterCount();
+                                    d.setDirty();
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            "[stillhere] Reset UNSEEN encounter counter for " + player.getGameProfile().getName() + " to 0."), true);
+                                    return 1;
+                                }))))
+
+                // /stillhere jumpscare <entity_name> (preview full-screen entity-on-screen jumpscare!)
+                .then(Commands.literal("jumpscare")
+                        .then(Commands.argument("entity", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(ENTITY_NAMES, b))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String ent = StringArgumentType.getString(ctx, "entity").toLowerCase();
+                                    StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", ent, 18);
+                                    SoundDirector.playSfx(player, com.stillhere.core.ModSounds.SFX_STATIC_SNAP.get(), 1.25f, 0.85f);
+                                    SoundDirector.playSfx(player, com.stillhere.core.ModSounds.SFX_SUB_DROP.get(), 1.25f, 0.75f);
+                                    ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Triggered jumpscare preview: " + ent), true);
+                                    return 1;
+                                })))
 
                 // /stillhere spawn <entity>
                 .then(Commands.literal("spawn")

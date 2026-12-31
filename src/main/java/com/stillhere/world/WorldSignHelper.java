@@ -7,8 +7,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 
@@ -17,7 +19,28 @@ import java.util.List;
  */
 public final class WorldSignHelper {
     public static void placeSign(ServerLevel level, BlockPos pos, int rotation, String l1, String l2, String l3, String l4) {
+        // Guarantee a solid supporting block directly beneath every standing sign (zero floating signs!)
+        BlockPos belowPos = pos.below();
+        BlockState below = level.getBlockState(belowPos);
+        if (!below.isFaceSturdy(level, belowPos, Direction.UP) || !below.getFluidState().isEmpty()) {
+            level.setBlock(belowPos, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+        }
         level.setBlock(pos, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, rotation & 15), 3);
+        writeSignLines(level, pos, l1, l2, l3, l4);
+    }
+
+    public static void placeWallSign(ServerLevel level, BlockPos pos, Direction facing, String l1, String l2, String l3, String l4) {
+        // Guarantee solid wall support at pos.relative(facing.getOpposite())
+        BlockPos wallPos = pos.relative(facing.getOpposite());
+        BlockState wall = level.getBlockState(wallPos);
+        if (!wall.isFaceSturdy(level, wallPos, facing)) {
+            level.setBlock(wallPos, Blocks.COBBLESTONE.defaultBlockState(), 3);
+        }
+        level.setBlock(pos, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, facing), 3);
+        writeSignLines(level, pos, l1, l2, l3, l4);
+    }
+
+    private static void writeSignLines(ServerLevel level, BlockPos pos, String l1, String l2, String l3, String l4) {
         if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
             sign.updateText(text -> text
                     .setMessage(0, Component.literal(l1 != null ? l1 : ""))

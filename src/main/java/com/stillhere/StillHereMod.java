@@ -19,6 +19,7 @@ import com.stillhere.events.EventRegistry;
 import com.stillhere.world.CorruptionEngine;
 import com.stillhere.world.DimensionEventController;
 import com.stillhere.world.LiminalStructureManager;
+import com.stillhere.world.ModStructures;
 import com.stillhere.world.WhiteoutController;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -44,6 +45,7 @@ public class StillHereMod {
         ModItems.register(modEventBus);
         ModSounds.register(modEventBus);
         ModEntities.register(modEventBus);
+        ModStructures.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
 
         // Mod bus events
@@ -54,6 +56,7 @@ public class StillHereMod {
         NeoForge.EVENT_BUS.register(ClosureManager.class);
         NeoForge.EVENT_BUS.register(LethalityEngine.class);
         NeoForge.EVENT_BUS.register(DimensionEventController.class);
+        NeoForge.EVENT_BUS.register(ActiveHorrorScenarios.class);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> StillHereCommands.register(e.getDispatcher()));
 
         // Slice 4 & v1.1.0 world hooks

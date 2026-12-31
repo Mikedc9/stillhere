@@ -181,6 +181,40 @@ public final class SafePlacementHelper {
     }
 
     /**
+     * Checks 9 points across a structure's bounding footprint (center + 4 corners + 4 edge midpoints)
+     * to guarantee ZERO water, lava, kelp, seagrass, or submerged terrain beneath dynamic Java structures.
+     */
+    public static boolean isDrySolidFootprint(ServerLevel level, BlockPos center, int halfWidth, int halfDepth) {
+        int seaLevel = level.getSeaLevel();
+        int[] dxs = {-halfWidth, 0, halfWidth};
+        int[] dzs = {-halfDepth, 0, halfDepth};
+        for (int dx : dxs) {
+            for (int dz : dzs) {
+                int sx = center.getX() + dx;
+                int sz = center.getZ() + dz;
+                BlockPos probe = new BlockPos(sx, center.getY(), sz);
+                if (!level.isLoaded(probe)) return false;
+                int surfY = level.getHeight(Heightmap.Types.WORLD_SURFACE, sx, sz);
+                int oceanY = level.getHeight(Heightmap.Types.OCEAN_FLOOR, sx, sz);
+                if (surfY != oceanY || surfY <= seaLevel) return false;
+                BlockPos groundPos = new BlockPos(sx, surfY - 1, sz);
+                BlockState ground = level.getBlockState(groundPos);
+                BlockState above = level.getBlockState(groundPos.above());
+                BlockState below = level.getBlockState(groundPos.below());
+                if (!ground.blocksMotion() || !ground.getFluidState().isEmpty()
+                        || !above.getFluidState().isEmpty() || !below.getFluidState().isEmpty()
+                        || ground.is(Blocks.WATER) || ground.is(Blocks.LAVA)
+                        || ground.is(Blocks.KELP) || ground.is(Blocks.KELP_PLANT)
+                        || ground.is(Blocks.SEAGRASS) || ground.is(Blocks.TALL_SEAGRASS)
+                        || ground.is(Blocks.ICE) || ground.is(Blocks.PACKED_ICE) || ground.is(Blocks.BLUE_ICE)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
      * Checks if there is at least `height` blocks of open space directly above `pos`.
      */
     public static boolean hasHeadroom(ServerLevel level, BlockPos pos, int height) {

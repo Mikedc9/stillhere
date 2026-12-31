@@ -50,6 +50,8 @@ public final class LethalityEngine {
     public static final ResourceKey<DamageType> LEFT_IN_DARK = key("left_in_dark");
     public static final ResourceKey<DamageType> WORE_FACE = key("wore_face");
     public static final ResourceKey<DamageType> BROKE_PROMISE = key("broke_promise");
+    public static final ResourceKey<DamageType> SEEN_CATCH = key("seen_catch");
+    public static final ResourceKey<DamageType> UNSEEN_STARE = key("unseen_stare");
 
     private static final Set<UUID> PENDING_MOD_DEATH = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, List<ItemStack>> SAVED_INVENTORIES = new ConcurrentHashMap<>();
@@ -155,6 +157,21 @@ public final class LethalityEngine {
             chance += 0.06;
         }
         return Math.max(0.15, Math.min(0.85, chance));
+    }
+
+    public static void markPendingModDeath(ServerPlayer player) {
+        PENDING_MOD_DEATH.add(player.getUUID());
+        PLAY_LAST_HEART_ON_RESPAWN.add(player.getUUID());
+    }
+
+    public static void clearPendingModDeath(ServerPlayer player) {
+        PENDING_MOD_DEATH.remove(player.getUUID());
+        PLAY_LAST_HEART_ON_RESPAWN.remove(player.getUUID());
+    }
+
+    public static DamageSource createDamageSource(ServerLevel level, ResourceKey<DamageType> type) {
+        var holder = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolder(type);
+        return holder.map(DamageSource::new).orElseGet(() -> level.damageSources().magic());
     }
 
     public static long getRemainingMercySeconds(ServerLevel level, StillHereSavedData data) {
