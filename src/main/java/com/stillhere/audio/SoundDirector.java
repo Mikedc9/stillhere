@@ -60,8 +60,25 @@ public final class SoundDirector {
     }
 
     public static void playSnapBoom(ServerPlayer player) {
-        duckMusic(player, 70);
-        playSfx(player, ModSounds.SFX_SNAP_BOOM.get(), 1.05f, 0.9f);
+        duckMusic(player, 75);
+        playSfx(player, ModSounds.SFX_JUMPSCARE_SNAP.get(), 1.45f, 0.96f);
+    }
+
+    /**
+     * Plays the distinct, remastered horror jumpscare audio signature for the named entity
+     * while aggressively ducking music & ambient channels so the silence-cut impact hits hard.
+     */
+    public static void playJumpscareSignature(ServerPlayer player, String entityKey) {
+        StillHereNetworking.sendClientUi(player, "JUMPSCARE_DUCK", "", 65);
+        String key = entityKey != null ? entityKey.toLowerCase() : "";
+        SoundEvent sig = switch (key) {
+            case "seen" -> ModSounds.SFX_JUMPSCARE_SEEN.get();
+            case "unseen" -> ModSounds.SFX_JUMPSCARE_UNSEEN.get();
+            case "blank_player" -> ModSounds.SFX_JUMPSCARE_BLANK_PLAYER.get();
+            case "null_chunk" -> ModSounds.SFX_JUMPSCARE_NULL_CHUNK.get();
+            default -> ModSounds.SFX_JUMPSCARE_SNAP.get();
+        };
+        player.level().playSound(null, player.blockPosition(), sig, SoundSource.HOSTILE, 1.5f, 1.0f);
     }
 
     private SoundDirector() {

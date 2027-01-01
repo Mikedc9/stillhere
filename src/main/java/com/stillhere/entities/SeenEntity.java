@@ -1,10 +1,12 @@
 package com.stillhere.entities;
 
+import com.stillhere.audio.SoundDirector;
 import com.stillhere.core.LethalityEngine;
 import com.stillhere.core.ModSounds;
 import com.stillhere.core.StillHereConfig;
 import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.StillHereSavedData;
+import com.stillhere.world.SafePlacementHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -34,10 +36,13 @@ import java.util.UUID;
 
 /**
  * Entity #7: SEEN — Fast Look-Triggered Chaser (NON-LETHAL, Corruption-Scaled Damage).
- * - Stands/wanders eerily until a player looks directly at it (server dot-product + LOS raycast within 48 blocks).
- * - Immediately screeches and sprints EXTREMELY FAST (faster than player sprint, stepping ledges & smashing wooden doors).
- * - On catch: brutal full-screen SEEN entity jumpscare + Corruption-scaled damage (2..16 HP), HARD-CLAMPED >= 1.0F HP (NEVER kills!).
- * - Silently dissolves after ~7-10 seconds (configurable) if not looked at.
+ * v1.5.0 upgrades:
+ * - Natural spawns pushed back to 32-64 blocks in open Overworld (18-32 blocks in caves/corridors),
+ *   strictly out-of-FOV on solid dry ground with 2+ headroom.
+ * - Strict 1.5-second (30-tick) direct gaze lock (dot >= 0.965 + ClipContext.Block.VISUAL + 3-tick grace)
+ *   with escalating dread feedback before snapping into its ultra-fast chase.
+ * - Supports partial-body peeking & smooth ducking back behind cover if glanced at without completing the 1.5s lock.
+ * - Remastered loud, terrifying SEEN jumpscare audio signature on catch.
  */
 public class SeenEntity extends AbstractStillHereEntity {
     public static final int STATE_IDLE = 0;
@@ -45,6 +50,7 @@ public class SeenEntity extends AbstractStillHereEntity {
     public static final int STATE_CHASE = 2;
     public static final int STATE_JUMPSCARE = 3;
 
+    private final GazeLockHelper.GazeLockTracker gazeTracker = new GazeLockHelper.GazeLockTracker();
     private UUID targetUuid = null;
     private int aggroDelayTicks = 0;
     private int chaseTicks = 0;
@@ -57,11 +63,11 @@ public class SeenEntity extends AbstractStillHereEntity {
     public static AttributeSupplier.Builder createSeenAttributes() {
         return AbstractStillHereEntity.createBaseAttributes()
                 .add(Attributes.MOVEMENT_SPEED, 0.52)
-                .add(Attributes.FOLLOW_RANGE, 64.0)
+                .add(Attributes.FOLLOW_RANGE, 72.0)
                 .add(Attributes.STEP_HEIGHT, 1.25);
     }
 
-    /** Natural Overworld dry-ground spawn predicate with regional cap so TPS stays silky smooth. */
+    /** Natural Overworld dry-ground spawn predicate with distant radius & out-of-FOV checks. */
     public static boolean canSpawnSeen(EntityType<SeenEntity> type, ServerLevelAccessor level,
                                        MobSpawnType reason, BlockPos pos, RandomSource rng) {
         if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
@@ -72,9 +78,24 @@ public class SeenEntity extends AbstractStillHereEntity {
         if (!level.getBlockState(pos).getFluidState().isEmpty() || !level.getBlockState(pos.above()).getFluidState().isEmpty()) {
             return false;
         }
-        // Favor dusk/night, caves, or stormy weather; rare eerie daylight sighting (~18%)
-        long tod = level.getLevel().getDayTime() % 24000L;
-        boolean darkOrStorm = tod >= 11500L || !level.canSeeSky(pos) || level.getLevel().isRaining();
+        if (level.getBlockState(pos).blocksMotion() || level.getBlockState(pos.above()).blocksMotion()) {
+            return false;
+        }
+
+        // Enforce distant spawn radii: 32-64 blocks in open sky, 18-32 blocks inside caves/corridors
+        ServerLevel sl = level.getLevel();
+        Player nearest = sl.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 96.0, false);
+        if (nearest != null) {
+            double dist = Math.sqrt(nearest.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
+            boolean openSky = level.canSeeSky(pos);
+            double minD = openSky ? 32.0 : 18.0;
+            double maxD = openSky ? 64.0 : 32.0;
+            if (dist < minD || dist > maxD) return false;
+            if (!SafePlacementHelper.isOutOfPlayerFov(sl, pos, 0.52)) return false;
+        }
+
+        long tod = sl.getDayTime() % 24000L;
+        boolean darkOrStorm = tod >= 11500L || !level.canSeeSky(pos) || sl.isRaining();
         if (!darkOrStorm && rng.nextFloat() > 0.18f) return false;
 
         // Regional cap: at most 1 SEEN within 96 blocks
@@ -102,7 +123,7 @@ public class SeenEntity extends AbstractStillHereEntity {
         if (targetUuid != null) {
             Player raw = sl.getPlayerByUUID(targetUuid);
             if (!(raw instanceof ServerPlayer target) || !target.isAlive() || target.isSpectator()
-                    || target.serverLevel() != sl || this.distanceTo(target) > 84.0) {
+                    || target.serverLevel() != sl || this.distanceTo(target) > 96.0) {
                 dissolveQuietly(sl);
                 return;
             }
@@ -120,17 +141,16 @@ public class SeenEntity extends AbstractStillHereEntity {
             }
 
             this.setAnimState(STATE_CHASE);
-            // Extremely fast pursuit (faster than player sprint ~0.28 b/t) + ledge step + gap leap + door smash!
             this.getNavigation().moveTo(target, 1.45);
             Vec3 delta = target.position().subtract(this.position());
             Vec3 horiz = new Vec3(delta.x, 0.0, delta.z);
             double hDist = horiz.length();
             if (hDist > 0.15) {
                 Vec3 dir = horiz.normalize();
-                double chaseSpeed = 0.43; // Significantly faster than player sprint!
+                double chaseSpeed = 0.43;
                 double vy = this.getDeltaMovement().y;
                 if ((this.horizontalCollision || (delta.y > 0.7 && hDist < 4.5)) && this.onGround()) {
-                    vy = 0.50; // Crisp ledge/gap leap
+                    vy = 0.50;
                 }
                 this.setDeltaMovement(dir.x * chaseSpeed, vy, dir.z * chaseSpeed);
                 float yaw = (float) (Math.atan2(dir.z, dir.x) * (180.0 / Math.PI)) - 90.0F;
@@ -138,7 +158,6 @@ public class SeenEntity extends AbstractStillHereEntity {
                 this.setYBodyRot(yaw);
                 this.setYHeadRot(yaw);
 
-                // Break/fling open blocking wooden doors during frantic chase
                 if (chaseTicks % 4 == 0) {
                     BlockPos frontPos = BlockPos.containing(this.getX() + dir.x * 1.15, this.getY() + 0.8, this.getZ() + dir.z * 1.15);
                     tryOpenBlockingDoor(sl, frontPos, target);
@@ -153,22 +172,20 @@ public class SeenEntity extends AbstractStillHereEntity {
                 sl.playSound(null, this.blockPosition(), ModSounds.SFX_SPRINT_STEPS.get(), SoundSource.HOSTILE, 0.95f, 1.12f);
             }
 
-            // Catch hitbox -> brutal SEEN full-screen jumpscare + Corruption-scaled STRICTLY NON-LETHAL damage!
             if (this.distanceTo(target) < 2.35) {
                 executeCatch(sl, target);
                 return;
             }
-            // Safety cap if player flew/escaped via elytra for 25s
             if (chaseTicks >= 500) {
                 dissolveQuietly(sl);
             }
             return;
         }
 
-        // 2. Idle / Stalking state: check if any nearby player looks directly at SEEN
+        // 2. Idle / Stalking state: strict 1.5s (30-tick) direct gaze lock
         this.setAnimState(STATE_IDLE);
         ServerPlayer nearest = null;
-        double bestDistSq = 48.0 * 48.0;
+        double bestDistSq = 68.0 * 68.0;
         for (ServerPlayer sp : sl.players()) {
             if (!sp.isAlive() || sp.isSpectator()) continue;
             double dSq = sp.distanceToSqr(this);
@@ -180,28 +197,39 @@ public class SeenEntity extends AbstractStillHereEntity {
 
         if (nearest != null) {
             this.getLookControl().setLookAt(nearest, 35.0F, 35.0F);
-            boolean lookedAt = isPlayerLookingDirectlyAt(nearest, 48.0, 0.88);
-            if (lookedAt) {
+            gazeTracker.decayOthers(nearest.getUUID());
+            boolean locked = gazeTracker.updateAndCheckTriggered(sl, this, nearest, 64.0, true);
+            int curLock = gazeTracker.getLockTicks(nearest.getUUID());
+
+            // Partial-body peeking & smooth ducking back behind cover if glanced at without completing lock
+            if (!locked && tickPeekCoverDuck(sl, nearest, curLock)) {
+                return;
+            }
+
+            if (locked) {
                 StillHereSavedData data = StillHereSavedData.get(sl.getServer());
                 long now = sl.getGameTime();
                 if (now >= data.getProfile(nearest).getSeenCooldownUntilTick()) {
-                    // LOOK-TRIGGERED CHASE ACTIVATION!
                     this.targetUuid = nearest.getUUID();
                     this.aggroDelayTicks = 5;
                     this.chaseTicks = 0;
                     this.ticksUnseen = 0;
                     this.setAnimState(STATE_AGGRO);
-                    sl.playSound(null, nearest.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.25f, 1.22f);
-                    sl.playSound(null, this.blockPosition(), ModSounds.SFX_NECK_SNAP.get(), SoundSource.HOSTILE, 1.2f, 0.88f);
+                    sl.playSound(null, nearest.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.3f, 1.18f);
+                    sl.playSound(null, this.blockPosition(), ModSounds.SFX_NECK_SNAP.get(), SoundSource.HOSTILE, 1.25f, 0.88f);
                     StillHereNetworking.sendClientUi(nearest, "CAMERA_PUNCH", "seen", 8);
                     StillHereNetworking.sendViewport(nearest, "IT SAW YOU LOOK.", 0xFF4444, 0, 50, 4.5f);
                     return;
                 }
             }
+        } else {
+            gazeTracker.decayOthers(null);
         }
 
-        // 3. Disappear silently if NOT looked at for ~7-10s (configurable, default 170 ticks = 8.5s)
-        ticksUnseen++;
+        // 3. Disappear silently if NOT looked at (paused while actively locking gaze!)
+        if (!gazeTracker.isAnyPlayerLocking()) {
+            ticksUnseen++;
+        }
         int maxUnseen = StillHereConfig.COMMON.seenUnseenDespawnTicks.get();
         if (ticksUnseen >= maxUnseen) {
             dissolveQuietly(sl);
@@ -213,12 +241,10 @@ public class SeenEntity extends AbstractStillHereEntity {
         StillHereSavedData data = StillHereSavedData.get(sl.getServer());
         var prof = data.getProfile(target);
 
-        // 1. Brutal full-screen SEEN entity-face jumpscare + brief camera lock (~0.6s) + audio spike!
-        StillHereNetworking.sendClientUi(target, "ENTITY_JUMPSCARE", "seen", 15);
+        // 1. Brutal full-screen SEEN entity-face jumpscare + remastered terrifying SEEN audio signature!
+        StillHereNetworking.sendClientUi(target, "ENTITY_JUMPSCARE", "seen", 16);
         StillHereNetworking.syncStateWithTransient(target, data, 12, 1, 1.0f, 26, false, 0, 0, 0, false);
-        sl.playSound(null, target.blockPosition(), ModSounds.SFX_SUB_DROP.get(), SoundSource.HOSTILE, 1.35f, 0.78f);
-        sl.playSound(null, target.blockPosition(), ModSounds.SFX_EAR_CRUNCH.get(), SoundSource.HOSTILE, 1.15f, 0.85f);
-        sl.playSound(null, target.blockPosition(), ModSounds.SFX_GLITCH_STATIC.get(), SoundSource.HOSTILE, 1.1f, 0.92f);
+        SoundDirector.playJumpscareSignature(target, "seen");
 
         // 2. Corruption-scaled damage (2..16 HP), HARD-CLAMPED so SEEN NEVER KILLS THE PLAYER (>= 1.0F HP)!
         float rawDmg = computeSeenDamage((float) data.getCorruption());
@@ -228,10 +254,8 @@ public class SeenEntity extends AbstractStillHereEntity {
             if (nonLethalApplied > 0.0F) {
                 target.hurt(LethalityEngine.createDamageSource(sl, LethalityEngine.SEEN_CATCH), nonLethalApplied);
             } else {
-                // Player already at 0.5 hearts: deliver pure non-lethal knock/ringing feedback without killing!
                 target.hurtMarked = true;
             }
-            // Absolute ironclad non-lethal floor regardless of config / modifiers!
             if (target.isAlive() && target.getHealth() < 1.0F) {
                 target.setHealth(1.0F);
             }
@@ -248,15 +272,6 @@ public class SeenEntity extends AbstractStillHereEntity {
         data.setDirty();
         StillHereNetworking.syncState(target, data);
         this.discard();
-    }
-
-    private boolean isPlayerLookingDirectlyAt(ServerPlayer player, double maxDist, double minDot) {
-        if (player.distanceTo(this) > maxDist) return false;
-        Vec3 look = player.getLookAngle().normalize();
-        Vec3 toMid = this.position().add(0, this.getBbHeight() * 0.65, 0).subtract(player.getEyePosition()).normalize();
-        Vec3 toEyes = this.getEyePosition().subtract(player.getEyePosition()).normalize();
-        double dot = Math.max(look.dot(toMid), look.dot(toEyes));
-        return dot >= minDot && player.hasLineOfSight(this);
     }
 
     private void tryOpenBlockingDoor(ServerLevel sl, BlockPos pos, ServerPlayer target) {
@@ -276,12 +291,11 @@ public class SeenEntity extends AbstractStillHereEntity {
 
     @Override
     protected void onPlayerStruck(ServerPlayer player) {
-        // Striking SEEN immediately triggers its frantic chase if not already chasing!
         if (targetUuid == null) {
             targetUuid = player.getUUID();
             aggroDelayTicks = 2;
             setAnimState(STATE_AGGRO);
-            player.serverLevel().playSound(null, this.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.2f, 1.1f);
+            player.serverLevel().playSound(null, this.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.25f, 1.1f);
         }
     }
 

@@ -53,6 +53,7 @@ public class StillHereClient {
         container.registerConfig(ModConfig.Type.CLIENT, StillHereClientConfig.SPEC);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         modBus.addListener(StillHereEntityRenderers::register);
+        modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers e) -> CorruptedAnimalOverlayLayer.registerLayers(e));
         modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(
                 (ResourceManagerReloadListener) rm -> {
                     ClientHorrorState.movementLockTicks = 0;
@@ -114,8 +115,24 @@ public class StillHereClient {
                 ClientHorrorState.visualIntensity = 0.0f;
                 ClientHorrorState.skyFlipTicks = 0;
                 EntityJumpscareOverlay.reset();
+                EntityFogController.reset();
             }
             case "ENTITY_JUMPSCARE" -> EntityJumpscareOverlay.triggerJumpscare(payload.stringArg(), Math.max(12, payload.intArg()));
+            case "JUMPSCARE_DUCK" -> {
+                audioDuckTicks = Math.max(audioDuckTicks, Math.max(30, payload.intArg()));
+                EntityJumpscareOverlay.duckForJumpscare();
+            }
+            case "GAZE_LOCK_PULSE" -> {
+                int stage = 1;
+                try { stage = Integer.parseInt(payload.stringArg()); } catch (NumberFormatException ignored) {}
+                EntityJumpscareOverlay.triggerGazeLockPulse(stage, Math.max(4, payload.intArg()));
+            }
+            case "CAMERA_LOOK_UP" -> EntityJumpscareOverlay.triggerLookUpLock(Math.max(10, payload.intArg()));
+            case "FOG_TEST" -> EntityFogController.triggerManualTest(Math.max(40, payload.intArg()));
+            case "FOG_CLEAR" -> EntityFogController.clearManualAndReset();
+            case "FOG_ABORT_TEASE" -> EntityFogController.triggerAbortTease(Math.max(40, payload.intArg()));
+            case "FOG_SLEEP_WALK" -> EntityFogController.triggerSleepWalkFog(Math.max(80, payload.intArg()));
+            case "FOG_STATUS" -> EntityFogController.printClientStatus();
             case "CAMERA_PUNCH" -> EntityJumpscareOverlay.triggerCameraPunch(Math.max(5, payload.intArg()));
             case "CAMERA_TURN_BEHIND" -> EntityJumpscareOverlay.triggerCameraTurnBehind(Math.max(10, payload.intArg()));
             case "PERIPHERAL_DART" -> EntityJumpscareOverlay.triggerPeripheralDart("left".equalsIgnoreCase(payload.stringArg()));
@@ -177,12 +194,13 @@ public class StillHereClient {
         Minecraft mc = Minecraft.getInstance();
         if (audioDuckTicks > 0) audioDuckTicks--;
 
-        // Detect dimension changes cleanly so Veil shaders & transient camera locks never leak across worlds
+        // Detect dimension changes cleanly so Veil shaders, entity fog & transient camera locks never leak across worlds
         if (mc.level != null) {
             ResourceLocation curDim = mc.level.dimension().location();
             if (lastDim != null && !lastDim.equals(curDim)) {
                 ClientHorrorState.movementLockTicks = 0;
                 ClientHorrorState.skyFlipTicks = 0;
+                EntityFogController.reset();
             }
             lastDim = curDim;
         } else {
@@ -191,6 +209,7 @@ public class StillHereClient {
 
         ClientHorrorState.tick();
         EntityJumpscareOverlay.tick();
+        EntityFogController.tick();
         ViewportMessageRenderer.tick();
         FakeSubtitleInjector.tick();
         VeilShaderController.update();
@@ -343,6 +362,8 @@ public class StillHereClient {
             event.setNearPlaneDistance(6.0F);
             event.setFarPlaneDistance(28.0F);
             event.setCanceled(true);
+        } else if (EntityFogController.applyFogDensity(event)) {
+            // Smooth dynamic Overworld entity-proximity fog (never overrides stillhere:* dims / Whiteout)
         } else if (ClientHorrorState.corruptionStage >= 3 && ClientHorrorState.phase < 5) {
             float far = ClientHorrorState.corruptionStage >= 4 ? 38.0F : 64.0F;
             event.setNearPlaneDistance(8.0F);
@@ -377,6 +398,8 @@ public class StillHereClient {
             event.setRed(0.953F);
             event.setGreen(0.937F);
             event.setBlue(0.894F);
+        } else if (EntityFogController.applyFogColor(event)) {
+            // Smooth cold dusk / pale-gray Overworld entity-proximity fog tint
         } else if (ClientHorrorState.phase >= 5) {
             event.setRed(0.94F);
             event.setGreen(0.89F);
@@ -422,6 +445,7 @@ public class StillHereClient {
         ClientHorrorState.visualIntensity = 0.0f;
         ClientHorrorState.skyFlipTicks = 0;
         EntityJumpscareOverlay.reset();
+        EntityFogController.reset();
         VeilShaderController.disableSafely();
     }
 
@@ -436,6 +460,7 @@ public class StillHereClient {
         TitleScreenHandler.resetAudioFlag();
         ClientHorrorState.resetOnDisconnect();
         EntityJumpscareOverlay.reset();
+        EntityFogController.reset();
         ViewportMessageRenderer.clear();
         FakeSubtitleInjector.clear();
         VeilShaderController.disableSafely();

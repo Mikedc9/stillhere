@@ -43,6 +43,13 @@ public final class StillHereConfig {
         public final ModConfigSpec.DoubleValue seenBaseDamage;
         public final ModConfigSpec.DoubleValue seenMaxCorruptionBonusDamage;
         public final ModConfigSpec.IntValue unseenUnseenDespawnTicks;
+        public final ModConfigSpec.IntValue gazeLockTicks;
+        public final ModConfigSpec.BooleanValue enableDynamicEntityFog;
+        public final ModConfigSpec.BooleanValue enableBlankPlayerStalking;
+        public final ModConfigSpec.BooleanValue enableSafeZoneErosion;
+        public final ModConfigSpec.BooleanValue enableCreepyPassiveAnimals;
+        public final ModConfigSpec.BooleanValue enableCorruptedAnimals;
+        public final ModConfigSpec.BooleanValue enableSleepHorrorEvents;
 
         public enum DeathInventoryMode {
             KEEP_INVENTORY,
@@ -109,6 +116,34 @@ public final class StillHereConfig {
             unseenUnseenDespawnTicks = builder
                     .comment("Ticks UNSEEN silently vanishes after if not looked at (default 170 = 8.5s; 140-200 = 7-10s).")
                     .defineInRange("unseenUnseenDespawnTicks", 170, 80, 600);
+
+            gazeLockTicks = builder
+                    .comment("Continuous direct gaze ticks required to trigger look-activated horror entities/events (default 30 = 1.5s).")
+                    .defineInRange("gazeLockTicks", 30, 10, 100);
+
+            enableDynamicEntityFog = builder
+                    .comment("Smoothly rolls in cold dusk entity-proximity fog when horror stalkers are active within 75 blocks.")
+                    .define("enableDynamicEntityFog", true);
+
+            enableBlankPlayerStalking = builder
+                    .comment("Allows Corrupted Steve (BLANK_PLAYER) to stalk silently from 40-68 blocks away in the Overworld and vanish 5s after being seen.")
+                    .define("enableBlankPlayerStalking", true);
+
+            enableSafeZoneErosion = builder
+                    .comment("Allows stalkers at night to occasionally snuff a single corner torch, press briefly against glass, or rattle closed doors.")
+                    .define("enableSafeZoneErosion", true);
+
+            enableCreepyPassiveAnimals = builder
+                    .comment("Allows passive land animals to occasionally freeze, lock eyes, and slowly walk toward the player (0 damage, pure dread).")
+                    .define("enableCreepyPassiveAnimals", true);
+
+            enableCorruptedAnimals = builder
+                    .comment("Allows passive animals struck by a player to rarely turn hostile (scaled 0%-18% by World Corruption).")
+                    .define("enableCorruptedAnimals", true);
+
+            enableSleepHorrorEvents = builder
+                    .comment("Enables sleep-triggered horror events (#138-#144) with cooldowns and safe spawn-point preservation.")
+                    .define("enableSleepHorrorEvents", true);
 
             builder.pop();
         }

@@ -1,10 +1,12 @@
 package com.stillhere.entities;
 
+import com.stillhere.audio.SoundDirector;
 import com.stillhere.core.LethalityEngine;
 import com.stillhere.core.ModSounds;
 import com.stillhere.core.StillHereConfig;
 import com.stillhere.core.StillHereNetworking;
 import com.stillhere.core.StillHereSavedData;
+import com.stillhere.world.SafePlacementHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +21,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.AABB;
@@ -29,17 +32,20 @@ import software.bernie.geckolib.animation.RawAnimation;
 
 /**
  * Entity #8: UNSEEN — Direct No-Chase Jumpscare Stalker with EXACT Per-UUID Escalating Damage.
- * - NEVER chases or runs after the player — stands eerily rigid at base perimeters, hills, forests, caves.
- * - The instant a player looks directly at it (within ~30 blocks with clear LOS) or walks within ~4 blocks:
- *   slams a full-screen UNSEEN closeup jumpscare straight onto the viewport, applies exact per-UUID escalating HP damage
- *   (1st=0 HP, 2nd=4 HP, 3rd=7 HP, 4th=10 HP, 5th+=13 HP; respects Allow Lethal), then vanishes immediately.
- * - Quietly vanishes with a faint dry snap/dust puff if not looked at for ~7-10s (configurable).
+ * v1.5.0 upgrades:
+ * - Natural spawns pushed back to 32-64 blocks in open Overworld (18-32 blocks in caves/corridors),
+ *   strictly out-of-FOV on solid dry ground with 2+ headroom.
+ * - Strict 1.5-second (30-tick) direct gaze lock (dot >= 0.965 + ClipContext.Block.VISUAL + 3-tick grace)
+ *   with escalating dread feedback before slamming its full-screen jumpscare.
+ * - Supports partial-body cover peeking & smooth ducking if glanced at without completing the 1.5s lock.
+ * - Remastered loud, horrifying UNSEEN jumpscare audio signature.
  */
 public class UnseenEntity extends AbstractStillHereEntity {
     public static final int STATE_LURK = 0;
     public static final int STATE_SNAP = 1;
     public static final int STATE_JUMPSCARE = 2;
 
+    private final GazeLockHelper.GazeLockTracker gazeTracker = new GazeLockHelper.GazeLockTracker();
     private int ticksUnseen = 0;
     private boolean triggered = false;
 
@@ -50,7 +56,7 @@ public class UnseenEntity extends AbstractStillHereEntity {
     public static AttributeSupplier.Builder createUnseenAttributes() {
         return AbstractStillHereEntity.createBaseAttributes()
                 .add(Attributes.MOVEMENT_SPEED, 0.0)
-                .add(Attributes.FOLLOW_RANGE, 48.0);
+                .add(Attributes.FOLLOW_RANGE, 64.0);
     }
 
     /** EXACT per-encounter escalating HP damage table (1 heart = 2 HP). */
@@ -58,7 +64,7 @@ public class UnseenEntity extends AbstractStillHereEntity {
         return com.stillhere.core.EntityDamageRules.computeUnseenDamage(encounterCount);
     }
 
-    /** Natural Overworld dry-ground spawn predicate with regional cap. */
+    /** Natural Overworld dry-ground spawn predicate with distant radius & out-of-FOV checks. */
     public static boolean canSpawnUnseen(EntityType<UnseenEntity> type, ServerLevelAccessor level,
                                          MobSpawnType reason, BlockPos pos, RandomSource rng) {
         if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
@@ -69,8 +75,24 @@ public class UnseenEntity extends AbstractStillHereEntity {
         if (!level.getBlockState(pos).getFluidState().isEmpty() || !level.getBlockState(pos.above()).getFluidState().isEmpty()) {
             return false;
         }
-        long tod = level.getLevel().getDayTime() % 24000L;
-        boolean darkOrStorm = tod >= 11500L || !level.canSeeSky(pos) || level.getLevel().isRaining();
+        if (level.getBlockState(pos).blocksMotion() || level.getBlockState(pos.above()).blocksMotion()) {
+            return false;
+        }
+
+        // Enforce distant spawn radii: 32-64 blocks in open sky, 18-32 blocks inside caves/corridors
+        ServerLevel sl = level.getLevel();
+        Player nearest = sl.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 96.0, false);
+        if (nearest != null) {
+            double dist = Math.sqrt(nearest.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
+            boolean openSky = level.canSeeSky(pos);
+            double minD = openSky ? 32.0 : 18.0;
+            double maxD = openSky ? 64.0 : 32.0;
+            if (dist < minD || dist > maxD) return false;
+            if (!SafePlacementHelper.isOutOfPlayerFov(sl, pos, 0.52)) return false;
+        }
+
+        long tod = sl.getDayTime() % 24000L;
+        boolean darkOrStorm = tod >= 11500L || !level.canSeeSky(pos) || sl.isRaining();
         if (!darkOrStorm && rng.nextFloat() > 0.16f) return false;
 
         // Regional cap: at most 1 UNSEEN within 96 blocks
@@ -88,13 +110,13 @@ public class UnseenEntity extends AbstractStillHereEntity {
         super.tick();
         if (this.level().isClientSide() || !(this.level() instanceof ServerLevel sl) || triggered) return;
 
-        // STRICT NO-CHASE RULE: never move horizontally or pursue!
+        // STRICT NO-CHASE RULE: never move horizontally or pursue (except smooth cover-duck slide)!
         this.getNavigation().stop();
         Vec3 curVel = this.getDeltaMovement();
         this.setDeltaMovement(0.0, curVel.y, 0.0);
 
         ServerPlayer nearest = null;
-        double bestDistSq = 48.0 * 48.0;
+        double bestDistSq = 68.0 * 68.0;
         for (ServerPlayer sp : sl.players()) {
             if (!sp.isAlive() || sp.isSpectator()) continue;
             double dSq = sp.distanceToSqr(this);
@@ -106,25 +128,40 @@ public class UnseenEntity extends AbstractStillHereEntity {
 
         if (nearest != null) {
             double dist = Math.sqrt(bestDistSq);
-            // Quietly orient rigid gaze toward player only when out of view
             Vec3 toPlayer = nearest.position().subtract(this.position());
             float yaw = (float) (Math.atan2(toPlayer.z, toPlayer.x) * (180.0 / Math.PI)) - 90.0F;
             this.setYRot(yaw);
             this.setYBodyRot(yaw);
             this.setYHeadRot(yaw);
 
-            boolean lookedDirectly = isPlayerLookingDirectlyAt(nearest, 30.0, 0.88);
-            boolean tooClose = dist < 4.2 && nearest.hasLineOfSight(this);
+            gazeTracker.decayOthers(nearest.getUUID());
+            boolean lockedDirectly = gazeTracker.updateAndCheckTriggered(sl, this, nearest, 56.0, true);
+            int curLock = gazeTracker.getLockTicks(nearest.getUUID());
 
-            if (lookedDirectly || tooClose) {
+            // Subtle head snap anticipation during late gaze lock
+            if (curLock >= 18) {
+                this.setAnimState(STATE_SNAP);
+            } else {
+                this.setAnimState(STATE_LURK);
+            }
+
+            if (!lockedDirectly && tickPeekCoverDuck(sl, nearest, curLock)) {
+                return;
+            }
+
+            boolean walkedIntoIt = dist < 3.0 && GazeLockHelper.hasClearVisualLine(nearest, nearest.getEyePosition(), this.getEyePosition());
+            if (lockedDirectly || walkedIntoIt) {
                 executeDirectJumpscare(sl, nearest);
                 return;
             }
+        } else {
+            gazeTracker.decayOthers(null);
+            this.setAnimState(STATE_LURK);
         }
 
-        // Disappear quietly if NOT looked at for ~7-10s (configurable, default 170 ticks = 8.5s)
-        this.setAnimState(STATE_LURK);
-        ticksUnseen++;
+        if (!gazeTracker.isAnyPlayerLocking()) {
+            ticksUnseen++;
+        }
         int maxUnseen = StillHereConfig.COMMON.unseenUnseenDespawnTicks.get();
         if (ticksUnseen >= maxUnseen) {
             sl.sendParticles(ParticleTypes.ASH, this.getX(), this.getY() + 1.2, this.getZ(), 18, 0.35, 0.9, 0.35, 0.015);
@@ -142,12 +179,10 @@ public class UnseenEntity extends AbstractStillHereEntity {
         int encounterNum = prof.incrementUnseenEncounterCount();
         data.setDirty();
 
-        // 1. Immediate terrifying full-screen UNSEEN jumpscare + audio explosion + RGB glitch + camera recoil!
-        StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "unseen", 16);
+        // 1. Terrifying full-screen UNSEEN jumpscare + remastered horrifying UNSEEN audio signature!
+        StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "unseen", 17);
         StillHereNetworking.syncStateWithTransient(player, data, 10, 2, 1.0f, 22, false, 0, 0, 0, false);
-        sl.playSound(null, player.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.35f, 0.82f);
-        sl.playSound(null, player.blockPosition(), ModSounds.SFX_SUB_DROP.get(), SoundSource.HOSTILE, 1.35f, 0.72f);
-        sl.playSound(null, player.blockPosition(), ModSounds.SFX_GLASS_SHATTER_SCARE.get(), SoundSource.HOSTILE, 1.15f, 0.90f);
+        SoundDirector.playJumpscareSignature(player, "unseen");
 
         // 2. EXACT Per-UUID Escalating Direct HP Damage: 1st=0, 2nd=4, 3rd=7, 4th=10, 5th+=13 HP
         float exactDmg = computeUnseenDamage(encounterNum);
@@ -171,7 +206,6 @@ public class UnseenEntity extends AbstractStillHereEntity {
                 player.setHealth(1.0F);
             }
         }
-        // Encounter #1: strictly 0 HP damage, zero knockback (pure psychological shock!)
 
         if (player.isAlive()) {
             player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 45, 0, false, false));
@@ -180,19 +214,9 @@ public class UnseenEntity extends AbstractStillHereEntity {
         data.addTerror(16.0);
         StillHereNetworking.syncState(player, data);
 
-        // Vanish immediately with pale ash/smoke burst
         sl.sendParticles(ParticleTypes.WHITE_ASH, this.getX(), this.getY() + 1.2, this.getZ(), 32, 0.5, 1.0, 0.5, 0.03);
         sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.0, this.getZ(), 18, 0.4, 0.8, 0.4, 0.02);
         this.discard();
-    }
-
-    private boolean isPlayerLookingDirectlyAt(ServerPlayer player, double maxDist, double minDot) {
-        if (player.distanceTo(this) > maxDist) return false;
-        Vec3 look = player.getLookAngle().normalize();
-        Vec3 toMid = this.position().add(0, this.getBbHeight() * 0.65, 0).subtract(player.getEyePosition()).normalize();
-        Vec3 toEyes = this.getEyePosition().subtract(player.getEyePosition()).normalize();
-        double dot = Math.max(look.dot(toMid), look.dot(toEyes));
-        return dot >= minDot && player.hasLineOfSight(this);
     }
 
     @Override

@@ -2,33 +2,43 @@ package com.stillhere.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.stillhere.StillHereMod;
+import com.stillhere.core.ModAttachments;
 import com.stillhere.core.ModSounds;
 import com.stillhere.core.StillHereConfig;
-import com.stillhere.entities.AbstractStillHereEntity;
+import com.stillhere.entities.BlankPlayerEntity;
+import com.stillhere.entities.NullChunkEntity;
+import com.stillhere.entities.OutlineEntity;
+import com.stillhere.entities.RememberEntity;
+import com.stillhere.entities.SeenEntity;
+import com.stillhere.entities.UnseenEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 import java.util.Random;
 
 /**
- * Full-screen bespoke horror overlay & visceral camera controller (v1.4.0):
- * - Entity-On-Screen Full-Screen Jumpscares (80-120% viewport height, 2-frame jaw/head twitch,
- *   RGB ghost splits, VHS vertical roll bars, scanline tears, FOV slam 70->38->108->70, roll tilt)
- * - Strictly honors Photosensitivity / Flash Guard (replaces strobes with smooth dark crimson pulse)
- * - #128 Look Behind You micro-camera hijack (~175° whip turn)
- * - #129 Peripheral Dart silhouette sprinting across outer 15% screen edge
- * - #131 Behind The Inventory Grid (peering eyes behind container GUI -> lunge on ESC/close!)
- * - #134 The Hands at the Edge creeping inward along bottom corners in darkness
- * - #136 Heartbeat Panic Sync accelerating proximity thump + pulsing crimson edge vignette
+ * Full-screen bespoke horror overlay & visceral camera controller (v1.5.0):
+ * - Entity-On-Screen Full-Screen Jumpscares with silence-cut audio ducking & Flash Guard safety
+ * - Gaze Lock-On Dread Feedback (subtle escalating FOV tighten during 1.5s lock-on)
+ * - STRICT Entity-Proximity Gated Heartbeat Thuds (ZERO idle ambient thuds when nothing is around!
+ *   Fires ONLY when an active horror entity or Corrupted Animal is within <= 36 blocks, or during a
+ *   scripted chase/climax surge; scales smoothly by distance with clean minimum cooldown and instant cutoff)
+ * - Wrong-surface post-stop footstep (rare, cooldown-gated 0.5s after stopping on stone/grass)
+ * - Sleep Event #139 ceiling look-up camera lock
  */
 public final class EntityJumpscareOverlay {
     private static final Random RNG = new Random();
+    private static final double HEARTBEAT_MAX_ENTITY_DIST = 36.0;
 
     private static final ResourceLocation INV_EYES_TEX =
             ResourceLocation.fromNamespaceAndPath(StillHereMod.MOD_ID, "textures/gui/jumpscare/inventory_eyes.png");
@@ -42,6 +52,13 @@ public final class EntityJumpscareOverlay {
 
     // Brief FOV punch (e.g. SEEN look-aggro snap)
     private static int cameraPunchTicks = 0;
+
+    // Subtle escalating dread feedback during 1.5s direct gaze lock
+    private static int gazeLockPulseTicks = 0;
+    private static int gazeLockStage = 0;
+
+    // Sleep Event #139: camera locked looking straight up at ceiling
+    private static int lookUpLockTicks = 0;
 
     // #128 Look Behind You micro-camera hijack
     private static int cameraTurnTicks = 0;
@@ -61,18 +78,19 @@ public final class EntityJumpscareOverlay {
     private static int edgeHandsTicks = 0;
     private static int edgeHandsMaxTicks = 160;
 
-    // #136 Heartbeat Panic Sync
+    // Strictly entity-proximity-gated heartbeat pulse (zero idle spam!)
     private static int heartbeatSurgeTicks = 0;
     private static float heartbeatPulse = 0.0f;
     private static int heartbeatBeatTimer = 0;
-    private static int stillnessTicks = 0;
+    private static double cachedNearestHorrorDist = 999.0;
 
     // #132 Lightning Freeze strobe
     private static int lightningStrobeTicks = 0;
 
-    // Passive phantom echoing footsteps after player stops walking
+    // Wrong-surface post-stop footstep (0.5s after player stops walking on stone/grass, long cooldown)
     private static boolean wasMovingLastTick = false;
     private static int phantomStepDelay = 0;
+    private static int phantomStepCooldown = 0;
 
     private EntityJumpscareOverlay() {}
 
@@ -80,6 +98,23 @@ public final class EntityJumpscareOverlay {
         activeEntity = sanitizeEntity(entityKey);
         jumpscareMaxTicks = Math.max(10, durationTicks);
         jumpscareTicks = jumpscareMaxTicks;
+        // Silence-cut duck music & ambient immediately so jumpscare hits decisively
+        duckForJumpscare();
+    }
+
+    public static void duckForJumpscare() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.getSoundManager().stop(null, SoundSource.MUSIC);
+        mc.getSoundManager().stop(null, SoundSource.AMBIENT);
+    }
+
+    public static void triggerGazeLockPulse(int stage, int ticks) {
+        gazeLockStage = Mth.clamp(stage, 1, 3);
+        gazeLockPulseTicks = Math.max(gazeLockPulseTicks, Math.max(4, ticks));
+    }
+
+    public static void triggerLookUpLock(int ticks) {
+        lookUpLockTicks = Math.max(lookUpLockTicks, Math.max(10, ticks));
     }
 
     public static void triggerCameraPunch(int ticks) {
@@ -89,7 +124,6 @@ public final class EntityJumpscareOverlay {
     public static void triggerCameraTurnBehind(int ticks) {
         cameraTurnMaxTicks = Math.max(8, ticks);
         cameraTurnTicks = cameraTurnMaxTicks;
-        // Turn ~175 degrees across the turn window (left or right randomly)
         float dir = RNG.nextBoolean() ? 1.0f : -1.0f;
         turnPerTickYaw = (dir * 175.0f) / (float) cameraTurnMaxTicks;
     }
@@ -111,7 +145,7 @@ public final class EntityJumpscareOverlay {
     }
 
     public static void triggerHeartbeatSurge(int durationTicks) {
-        heartbeatSurgeTicks = Math.max(heartbeatSurgeTicks, Math.max(80, durationTicks));
+        heartbeatSurgeTicks = Math.max(heartbeatSurgeTicks, Math.max(60, durationTicks));
     }
 
     public static void triggerLightningStrobe(int ticks) {
@@ -122,6 +156,9 @@ public final class EntityJumpscareOverlay {
         activeEntity = null;
         jumpscareTicks = 0;
         cameraPunchTicks = 0;
+        gazeLockPulseTicks = 0;
+        gazeLockStage = 0;
+        lookUpLockTicks = 0;
         cameraTurnTicks = 0;
         dartTicks = 0;
         inventoryEyesTicks = 0;
@@ -129,8 +166,11 @@ public final class EntityJumpscareOverlay {
         edgeHandsTicks = 0;
         heartbeatSurgeTicks = 0;
         heartbeatPulse = 0.0f;
+        heartbeatBeatTimer = 0;
+        cachedNearestHorrorDist = 999.0;
         lightningStrobeTicks = 0;
         phantomStepDelay = 0;
+        phantomStepCooldown = 0;
     }
 
     private static String sanitizeEntity(String raw) {
@@ -141,6 +181,19 @@ public final class EntityJumpscareOverlay {
         };
     }
 
+    private static boolean isHeartbeatHorrorEntity(Entity e) {
+        if (!e.isAlive()) return false;
+        if (e instanceof SeenEntity
+                || e instanceof UnseenEntity
+                || e instanceof OutlineEntity
+                || e instanceof BlankPlayerEntity
+                || e instanceof NullChunkEntity
+                || e instanceof RememberEntity) {
+            return true;
+        }
+        return e instanceof LivingEntity le && Boolean.TRUE.equals(le.getData(ModAttachments.CORRUPTED_ANIMAL));
+    }
+
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (jumpscareTicks > 0) {
@@ -148,17 +201,25 @@ public final class EntityJumpscareOverlay {
             if (jumpscareTicks == 0) activeEntity = null;
         }
         if (cameraPunchTicks > 0) cameraPunchTicks--;
+        if (gazeLockPulseTicks > 0) {
+            gazeLockPulseTicks--;
+            if (gazeLockPulseTicks == 0) gazeLockStage = 0;
+        }
+        if (lookUpLockTicks > 0 && mc.player != null) {
+            lookUpLockTicks--;
+            mc.player.setXRot(Mth.lerp(0.45f, mc.player.getXRot(), -82.0f));
+        }
         if (dartTicks > 0) dartTicks--;
         if (inventoryEyesTicks > 0) inventoryEyesTicks--;
         if (edgeHandsTicks > 0) {
             edgeHandsTicks--;
-            // Vanish immediately if the player holds or steps into bright torchlight!
             if (mc.player != null && mc.level != null && mc.level.getMaxLocalRawBrightness(mc.player.blockPosition()) >= 11) {
                 edgeHandsTicks = Math.min(edgeHandsTicks, 6);
             }
         }
         if (heartbeatSurgeTicks > 0) heartbeatSurgeTicks--;
         if (lightningStrobeTicks > 0) lightningStrobeTicks--;
+        if (phantomStepCooldown > 0) phantomStepCooldown--;
 
         // #128 Look Behind You micro-camera rotation hijack
         if (cameraTurnTicks > 0 && mc.player != null) {
@@ -167,18 +228,22 @@ public final class EntityJumpscareOverlay {
             mc.player.setYHeadRot(mc.player.getYRot());
         }
 
-        // #136 Heartbeat Panic Sync + Phantom Echoing Footsteps
-        heartbeatPulse *= 0.84f;
+        // Decay vignette pulse smoothly
+        heartbeatPulse *= 0.80f;
+
         if (mc.player != null && mc.level != null && ClientHorrorState.phase < 5 && !mc.isPaused()) {
+            // 1. Wrong-surface post-stop footstep (1 heavy wet/wooden step 0.5s after stopping on stone/grass!)
             boolean moving = mc.player.getDeltaMovement().horizontalDistanceSqr() > 0.0025;
             if (!moving && mc.player.onGround()) {
-                stillnessTicks = Math.min(stillnessTicks + 1, 200);
-                // Phantom echoing footstep 1-2 extra steps after stopping at high Terror!
-                if (wasMovingLastTick && ClientHorrorState.terror >= 55.0f && RNG.nextInt(14) == 0) {
-                    phantomStepDelay = 7;
+                if (wasMovingLastTick && phantomStepCooldown <= 0 && RNG.nextInt(26) == 0) {
+                    BlockState under = mc.level.getBlockState(mc.player.blockPosition().below());
+                    boolean stoneOrGrass = under.is(Blocks.STONE) || under.is(Blocks.DEEPSLATE)
+                            || under.is(Blocks.COBBLESTONE) || under.is(Blocks.GRASS_BLOCK) || under.is(Blocks.DIRT);
+                    if (stoneOrGrass) {
+                        phantomStepDelay = 10; // Exact 0.5s after stopping
+                        phantomStepCooldown = 20 * 75; // >= 75s cooldown so it never feels spammy
+                    }
                 }
-            } else {
-                stillnessTicks = 0;
             }
             wasMovingLastTick = moving;
 
@@ -186,44 +251,67 @@ public final class EntityJumpscareOverlay {
                 phantomStepDelay--;
                 if (phantomStepDelay == 0) {
                     double rad = Math.toRadians(mc.player.getYRot());
-                    double bx = mc.player.getX() + Math.sin(rad) * 1.4;
-                    double bz = mc.player.getZ() - Math.cos(rad) * 1.4;
-                    mc.level.playLocalSound(bx, mc.player.getY(), bz, ModSounds.SFX_EAR_CRUNCH.get(), SoundSource.HOSTILE, 0.42f, 0.88f, false);
+                    double bx = mc.player.getX() + Math.sin(rad) * 1.5;
+                    double bz = mc.player.getZ() - Math.cos(rad) * 1.5;
+                    mc.level.playLocalSound(bx, mc.player.getY(), bz,
+                            ModSounds.SFX_WRONG_FOOTSTEP.get(), SoundSource.HOSTILE, 0.52f, 0.90f, false);
                 }
             }
 
-            // Check closest horror entity within 22 blocks for Heartbeat Panic Sync
-            double nearestDist = 999.0;
-            if (ClientHorrorState.terror >= 70.0f || heartbeatSurgeTicks > 0 || mc.player.tickCount % 6 == 0) {
-                for (AbstractStillHereEntity e : mc.level.getEntitiesOfClass(AbstractStillHereEntity.class, mc.player.getBoundingBox().inflate(22.0))) {
+            // 2. STRICT Entity-Proximity Heartbeat Gate (<= 36 blocks of a real horror entity or Corrupted Animal!)
+            if (mc.player.tickCount % 5 == 0) {
+                double best = 999.0;
+                for (Entity e : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(HEARTBEAT_MAX_ENTITY_DIST),
+                        EntityJumpscareOverlay::isHeartbeatHorrorEntity)) {
                     double d = e.distanceTo(mc.player);
-                    if (d < nearestDist) nearestDist = d;
+                    if (d < best) best = d;
                 }
+                cachedNearestHorrorDist = best;
             }
 
-            boolean panicActive = heartbeatSurgeTicks > 0 || ClientHorrorState.terror >= 70.0f || nearestDist < 18.0;
+            boolean entityNearby = cachedNearestHorrorDist <= HEARTBEAT_MAX_ENTITY_DIST;
+            boolean panicActive = entityNearby || heartbeatSurgeTicks > 0;
+
             if (panicActive) {
-                float proxFactor = nearestDist < 18.0 ? (float) Mth.clamp(1.0 - (nearestDist / 18.0), 0.0, 1.0) : 0.0f;
-                float terrorFactor = Mth.clamp((ClientHorrorState.terror - 65.0f) / 35.0f, 0.0f, 1.0f);
-                float stillFactor = Mth.clamp(stillnessTicks / 160.0f, 0.0f, 0.5f);
-                float intensity = Math.max(heartbeatSurgeTicks > 0 ? 0.82f : 0.0f, Math.max(proxFactor, terrorFactor * 0.7f) + stillFactor * 0.35f);
-                int beatPeriod = Math.max(9, (int) (26 - intensity * 15));
+                float proxIntensity;
+                if (entityNearby) {
+                    // Subtle at 30-36b (0.12..0.24), moderate 16-30b (0.24..0.62), intense under 16b (0.62..1.0)
+                    if (cachedNearestHorrorDist >= 16.0) {
+                        float t = (float) Mth.clamp((HEARTBEAT_MAX_ENTITY_DIST - cachedNearestHorrorDist) / 20.0, 0.0, 1.0);
+                        proxIntensity = Mth.lerp(t, 0.12f, 0.58f);
+                    } else {
+                        float t = (float) Mth.clamp((16.0 - cachedNearestHorrorDist) / 14.0, 0.0, 1.0);
+                        proxIntensity = Mth.lerp(t, 0.58f, 1.0f);
+                    }
+                } else {
+                    proxIntensity = 0.72f;
+                }
+
+                // Clean minimum cooldown (>= 12 ticks at point blank, slow ~34 ticks at 30+ blocks)
+                int beatPeriod = Math.max(12, Math.round(Mth.lerp(proxIntensity, 36.0f, 12.0f)));
                 heartbeatBeatTimer--;
                 if (heartbeatBeatTimer <= 0) {
                     heartbeatBeatTimer = beatPeriod;
-                    heartbeatPulse = Mth.clamp(0.35f + intensity * 0.65f, 0.25f, 1.0f);
-                    float vol = Mth.clamp(0.22f + intensity * 0.48f, 0.18f, 0.75f);
+                    heartbeatPulse = Mth.clamp(0.18f + proxIntensity * 0.74f, 0.16f, 0.95f);
+                    float vol = Mth.clamp(0.15f + proxIntensity * 0.55f, 0.15f, 0.72f);
+                    float pitch = 0.72f + proxIntensity * 0.28f;
                     mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-                            ModSounds.SFX_SUB_DROP.get(), SoundSource.HOSTILE, vol, 0.55f + intensity * 0.20f, false);
+                            ModSounds.SFX_HEARTBEAT_THUMP.get(), SoundSource.HOSTILE, vol, pitch, false);
                 }
+            } else {
+                // Immediately cut off when no horror entity is nearby — ZERO idle ambient screen thuds!
+                heartbeatBeatTimer = 0;
+                heartbeatPulse *= 0.65f;
             }
+        } else {
+            heartbeatBeatTimer = 0;
+            cachedNearestHorrorDist = 999.0;
         }
     }
 
     public static void applyFov(ViewportEvent.ComputeFov event) {
         if (jumpscareTicks > 0 && jumpscareMaxTicks > 0) {
             float progress = 1.0f - ((float) jumpscareTicks / (float) jumpscareMaxTicks);
-            // Dramatic FOV slam: 70 -> 38 (0..25%) -> 108 (25..65%) -> 70 (65..100%)
             double base = event.getFOV();
             double target;
             if (progress < 0.25f) {
@@ -236,6 +324,10 @@ public final class EntityJumpscareOverlay {
             event.setFOV(target);
         } else if (cameraPunchTicks > 0) {
             event.setFOV(event.getFOV() - cameraPunchTicks * 2.6);
+        } else if (gazeLockPulseTicks > 0 && gazeLockStage > 0) {
+            // Subtle escalating tunnel-vision tighten during the 1.5s direct gaze lock-on
+            double tighten = gazeLockStage * 1.45;
+            event.setFOV(Math.max(42.0, event.getFOV() - tighten));
         }
     }
 
@@ -250,6 +342,8 @@ public final class EntityJumpscareOverlay {
             event.setYaw(event.getYaw() + shakeYaw);
         } else if (cameraPunchTicks > 0) {
             event.setRoll(event.getRoll() + (RNG.nextFloat() - 0.5f) * 5.0f);
+        } else if (lookUpLockTicks > 0) {
+            event.setPitch(-82.0f);
         }
     }
 
@@ -258,10 +352,10 @@ public final class EntityJumpscareOverlay {
         int h = gg.guiHeight();
         boolean flashGuard = StillHereConfig.isFlashGuard();
 
-        // 1. #136 Heartbeat Panic Sync crimson-black pulsing edge vignette
+        // 1. Proximity-gated heartbeat crimson-black pulsing edge vignette
         if (heartbeatPulse > 0.04f) {
-            int band = Math.max(22, (int) (h * 0.22f));
-            int alpha = ((int) (Mth.clamp(heartbeatPulse * 0.52f, 0.0f, 0.56f) * 255.0f)) << 24;
+            int band = Math.max(20, (int) (h * 0.20f));
+            int alpha = ((int) (Mth.clamp(heartbeatPulse * 0.48f, 0.0f, 0.54f) * 255.0f)) << 24;
             int col = alpha | 0x450408;
             gg.fillGradient(0, 0, w, band, col, 0x00450408);
             gg.fillGradient(0, h - band, w, h, 0x00450408, col);
@@ -284,7 +378,6 @@ public final class EntityJumpscareOverlay {
                     : (int) Mth.lerp(prog, w, w - bandW - silW);
             int y = (int) (h * 0.12f);
             gg.fill(x, y, x + silW, y + silH, 0xEE040407);
-            // Elongated head & trailing blur streak
             gg.fill(x - 4, y + 6, x + silW + 4, y + 26, 0xCC06060A);
         }
 
@@ -299,13 +392,12 @@ public final class EntityJumpscareOverlay {
 
             RenderSystem.enableBlend();
             RenderSystem.setShaderColor(0.88f, 0.90f, 0.92f, Mth.clamp(creep * 0.85f, 0.1f, 0.85f));
-            // Draw left & right creeping hands symmetrically at bottom edges
             gg.blit(EDGE_HANDS_TEX, -slideIn, yOff, 0, 0, handW, handH, handW, handH);
             gg.blit(EDGE_HANDS_TEX, w - handW + slideIn, yOff, 0, 0, handW, handH, handW, handH);
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         }
 
-        // 5. FULL-SCREEN ENTITY-ON-SCREEN JUMPSCARE (80-120% viewport height + RGB split + VHS tears!)
+        // 5. FULL-SCREEN ENTITY-ON-SCREEN JUMPSCARE
         if (jumpscareTicks > 0 && activeEntity != null) {
             renderFullScreenEntityJumpscare(gg, w, h, flashGuard);
         }
@@ -317,7 +409,6 @@ public final class EntityJumpscareOverlay {
         ResourceLocation faceTex = ResourceLocation.fromNamespaceAndPath(
                 StillHereMod.MOD_ID, "textures/gui/jumpscare/" + activeEntity + "_" + frame + ".png");
 
-        // Dark crimson/black strobe backing (smooth dark pulse under Flash Guard!)
         if (flashGuard) {
             int bgAlpha = ((int) ((1.0f - progress * 0.35f) * 215.0f)) << 24;
             gg.fill(0, 0, w, h, bgAlpha | 0x160306);
@@ -327,7 +418,6 @@ public final class EntityJumpscareOverlay {
             gg.fill(0, 0, w, h, bg);
         }
 
-        // Slam-zoom size: grows rapidly from 88% to 122% of screen height!
         float zoom = Mth.lerp(Math.min(1.0f, progress * 2.4f), 0.88f, 1.22f);
         int size = (int) (h * zoom);
         int jx = (int) ((RNG.nextFloat() - 0.5f) * 28.0f);
@@ -336,19 +426,16 @@ public final class EntityJumpscareOverlay {
         int cy = (h - size) / 2 + jy;
 
         RenderSystem.enableBlend();
-        // RGB Chromatic Ghost Split (red shifted left, cyan shifted right)
         int split = Math.max(4, size / 24);
         RenderSystem.setShaderColor(1.0f, 0.12f, 0.18f, 0.45f);
         gg.blit(faceTex, cx - split, cy, 0, 0, size, size, size, size);
         RenderSystem.setShaderColor(0.15f, 0.92f, 1.0f, 0.40f);
         gg.blit(faceTex, cx + split, cy - 2, 0, 0, size, size, size, size);
 
-        // Main stark crisp high-contrast entity closeup face!
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 0.98f);
         gg.blit(faceTex, cx, cy, 0, 0, size, size, size, size);
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        // Vertical VHS roll bar & horizontal scanline tears
         int rollY = (int) ((System.currentTimeMillis() / 12L) % Math.max(1, h));
         gg.fill(0, rollY, w, Math.min(h, rollY + 10), 0x44FFFFFF);
         for (int i = 0; i < 6; i++) {
@@ -358,7 +445,6 @@ public final class EntityJumpscareOverlay {
         }
     }
 
-    // #131 Behind The Inventory Grid: render hollow eyes BEHIND translucent inventory/chest slots!
     public static void onContainerScreenRenderPre(ScreenEvent.Render.Pre event) {
         if (inventoryEyesTicks <= 0) return;
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)) return;
@@ -377,7 +463,6 @@ public final class EntityJumpscareOverlay {
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
-    // #131 Lunge outward the EXACT frame the player presses ESC / closes the inventory/chest!
     public static void onContainerScreenClosing(ScreenEvent.Closing event) {
         if (inventoryEyesTicks <= 0 || !inventoryEyesSawOpenScreen) return;
         if (!(event.getScreen() instanceof AbstractContainerScreen<?>)) return;
@@ -385,12 +470,12 @@ public final class EntityJumpscareOverlay {
         inventoryEyesSawOpenScreen = false;
 
         Minecraft mc = Minecraft.getInstance();
-        triggerJumpscare(RNG.nextBoolean() ? "seen" : "null_chunk", 15);
+        String chosen = RNG.nextBoolean() ? "seen" : "null_chunk";
+        triggerJumpscare(chosen, 16);
         if (mc.player != null && mc.level != null) {
             mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-                    ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.3f, 0.85f, false);
-            mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-                    ModSounds.SFX_SUB_DROP.get(), SoundSource.HOSTILE, 1.25f, 0.75f, false);
+                    "seen".equals(chosen) ? ModSounds.SFX_JUMPSCARE_SEEN.get() : ModSounds.SFX_JUMPSCARE_NULL_CHUNK.get(),
+                    SoundSource.HOSTILE, 1.5f, 1.0f, false);
         }
     }
 }

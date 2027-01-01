@@ -30,10 +30,79 @@ public abstract class AbstractStillHereEntity extends PathfinderMob implements G
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private int lifetimeTicks = -1;
 
+    // v1.5.0 Partial-Body Cover Peeking & Smooth Ducking Support
+    private net.minecraft.core.BlockPos peekCoverHidePos = null;
+    private boolean duckingBehindCover = false;
+    private int duckingTicks = 0;
+    private int peekGlanceTicks = 0;
+
     protected AbstractStillHereEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
         this.noCulling = true;
+    }
+
+    public void setPeekHidePos(net.minecraft.core.BlockPos hidePos) {
+        this.peekCoverHidePos = hidePos;
+        this.duckingBehindCover = false;
+        this.duckingTicks = 0;
+        this.peekGlanceTicks = 0;
+    }
+
+    public boolean hasPeekCover() {
+        return this.peekCoverHidePos != null;
+    }
+
+    public boolean isDuckingBehindCover() {
+        return this.duckingBehindCover;
+    }
+
+    protected void beginDuckBehindCover() {
+        if (this.peekCoverHidePos == null || this.duckingBehindCover) return;
+        this.duckingBehindCover = true;
+        this.duckingTicks = 12;
+    }
+
+    /**
+     * Advances partial-body peeking & ducking behind cover.
+     *
+     * @return true if the entity is currently ducking or has finished ducking & discarded itself.
+     */
+    protected boolean tickPeekCoverDuck(net.minecraft.server.level.ServerLevel sl, ServerPlayer nearest, int currentLockTicks) {
+        if (this.peekCoverHidePos == null) return false;
+
+        if (this.duckingBehindCover) {
+            net.minecraft.world.phys.Vec3 target = net.minecraft.world.phys.Vec3.atBottomCenterOf(this.peekCoverHidePos);
+            net.minecraft.world.phys.Vec3 diff = target.subtract(this.position());
+            if (diff.lengthSqr() > 0.04) {
+                net.minecraft.world.phys.Vec3 step = diff.normalize().scale(Math.min(0.28, diff.length()));
+                this.setPos(this.getX() + step.x, this.getY() + step.y * 0.5, this.getZ() + step.z);
+            }
+            this.duckingTicks--;
+            if (this.duckingTicks <= 0) {
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ASH,
+                        this.getX(), this.getY() + 1.0, this.getZ(), 10, 0.25, 0.6, 0.25, 0.01);
+                this.discard();
+            }
+            return true;
+        }
+
+        if (nearest != null) {
+            boolean glanced = GazeLockHelper.isGlancedAt(nearest, this, 64.0);
+            if (glanced && currentLockTicks < GazeLockHelper.requiredLockTicks() - 4) {
+                peekGlanceTicks++;
+                // If the player glances briefly without locking straight on, duck behind cover smoothly!
+                if (peekGlanceTicks >= 10 && currentLockTicks < 6) {
+                    beginDuckBehindCover();
+                    return true;
+                }
+            } else if (!glanced && peekGlanceTicks >= 4) {
+                // Player glanced and looked away -> immediately slide behind cover so it's gone when they look back!
+                beginDuckBehindCover();
+                return true;
+            }
+        }
+        return false;
     }
 
     public static AttributeSupplier.Builder createBaseAttributes() {

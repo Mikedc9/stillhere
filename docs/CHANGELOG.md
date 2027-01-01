@@ -1,5 +1,36 @@
 # Changelog — stillhere
 
+## [1.5.0] - 2027-01-01
+### Corrupted Steve (`BLANK_PLAYER`) Distant Overworld Stalking
+- Added natural Overworld stalking behavior for `BLANK_PLAYER` via `StalkerBehaviorDirector` and `BlankPlayerEntity.setDistantOverworldStalker(true)`:
+  - Spawns far away (**40–68 blocks**) on solid dry ground (tree edges, hilltops, plains — strictly out-of-FOV, never in water or walls), standing completely motionless facing the player with its signature tilted head (`head_tilt_40_snap`).
+  - **Exact 5-Second Vanish Rule:** Starts a **100-tick (5-second)** countdown the instant the player actively looks directly at it (server `ClipContext.Block.VISUAL` check), continuing its motionless tilted stare with a brief subtle glitch twitch and faint hum (zero chase, zero damage), then vanishing cleanly in ash/smoke.
+  - Despawns silently if never looked at after ~18 seconds (`360` ticks) or if the player approaches within `14` blocks.
+
+### Entity Spawn Distance, Strict 1.5s (30-Tick) Gaze Lock & Dynamic Entity Fog
+- **Further Natural Spawn Radii & Tracking Range:** Pushed natural Overworld stalker spawns back to **32–64 blocks** in open sky (`40–68` for `BLANK_PLAYER`) and **18–32 blocks** inside tight caves/corridors with solid-ground, 2+ headroom, and out-of-FOV (`dot < 0.52`) validation. Raised `clientTrackingRange` to `96` across all stalker entities so distant silhouettes render cleanly.
+- **Strict 1.5-Second Gaze Lock (`GazeLockHelper`):** Refactored look detection for `SEEN`, `UNSEEN`, and `OUTLINE` to require a tight direct view cone (`dot >= 0.965` aimed at the entity's bounding box) AND unobstructed server raycast (`ClipContext.Block.VISUAL`) held continuously for **30 ticks (1.5s)** (configurable via `gazeLockTicks`, 3-tick mouse jitter grace, fast look-away decay), emitting subtle escalating dread feedback (FOV tighten + rising low drone/exhale) right before snapping.
+- **Dynamic Entity-Proximity Fog (`EntityFogController`):** Smoothly rolls in cold-dusk/pale-gray fog (`~2.5s` lerp) in the Overworld via `ViewportEvent.RenderFog` and `ComputeFogColor` whenever `SEEN`, `UNSEEN`, `BLANK_PLAYER`, `OUTLINE`, or `NULL_CHUNK` is active within **75 blocks** (keeping silhouettes visible at ~28–45 blocks while swallowing the horizon), fading smoothly back out (`~3.5s`) when gone. Never overrides `Whiteout` or custom dimensions and resets cleanly on disconnect/respawn/dimension change.
+
+### Remastered Jumpscare Audio & Proximity-Only Screen Thuds Fix
+- **Louder, Horrifying Jumpscare Audio:** Synthesized 5 distinct entity jumpscare audio signatures (`jumpscare_seen`, `jumpscare_unseen`, `jumpscare_blank_player`, `jumpscare_null_chunk`, `jumpscare_snap`) and remastered all core jumpscare SFX (`snap_boom`, `static_snap`, `sub_drop`, `glass_shatter_scare`, `neck_snap`, `glitch_static`) to clean **mono** with 0.08–0.12s silence pre-cuts, 40–70 Hz sub-bass punches, metallic/analog dissonant shrieks, sharp cracks, 2s tinnitus tails, aggressive music/ambient ducking (`JUMPSCARE_DUCK`), and verified post-Vorbis peaks (`-0.8` to `-1.4 dB`, zero clipping).
+- **Eliminated Repeated Idle Screen Thuds:** Removed the ambient `ClientHorrorState.terror >= 70.0f` heartbeat loop from `EntityJumpscareOverlay`. Heartbeat pulses (`sfx.heartbeat_thump`) are now strictly gated to **real horror entity or Corrupted Animal proximity (`<= 36 blocks`)** (or active chase/Event `#136` surges), scaling smoothly by distance with clean minimum cooldowns and instant cutoff.
+
+### Smarter Entity AI & Spatial 3D Horror SFX Pack
+- Added **partial-body peeking & smooth cover ducking** (`SafePlacementHelper.findCoverPeekSpot`, `AbstractStillHereEntity.tickPeekCoverDuck`) for `OUTLINE`, `SEEN`, and `UNSEEN` behind tree trunks, cabin corners, hill crests, and windows.
+- Added nighttime **partial safe-zone erosion** (snuff single corner torch, brief glass press, closed door rattle), **investigation bait traps** around dark bends/ridges, and **~22% aborted scares** that duck audio and creep fog before aborting cleanly into dead silence.
+- Added **8 new mono 3D spatial horror SFX** (`heartbeat_thump`, `ghost_pickaxe` + sealed `1x2` dying-torch stone cavity, `wrong_footstep` 0.5s after stopping on stone/grass, `upstairs_chest` creak overhead while sorting storage, binaural `behind_exhale`, `wrong_mob_vocal`, `corrupted_animal_screech`, `breaker_pop`) plus a **subtitle-only invisible stalker** in total audio silence.
+
+### Creepy Passive Animals & Hit-Triggered Corrupted Animals
+- Added `ModAttachments` (`CORRUPTED_ANIMAL` serialized + synced `Boolean`, `STARE_FOLLOW_TICKS` synced `Integer`), `PassiveAnimalHorrorManager`, and `CorruptedAnimalOverlayLayer`.
+- **Uncanny Animal Staring & Slow Following (`StareFollowPlayerGoal`):** Injected via `EntityJoinLevelEvent` into passive land animals (capped 1–3 within 32b); freezes wandering, locks eyes on the player, and slowly walks toward them (`0.52x`), stopping 2.5–3b away with **0 damage & 0 jumpscares** and rare `wrong_mob_vocal`.
+- **Hit-Triggered Corrupted Animals:** Hooked `LivingDamageEvent.Post`; 0% at 0% Corruption scaling smoothly to 18% cap at 100% Corruption (regional cap 3 per 48b). Strips flee/panic goals, adds Zombie-like chase & custom safe melee attack (`3–5 HP`, obeying `allowLethalEvents`), boosts HP (18–24) and speed, renders dark void/crimson overlay & particles, plays `corrupted_animal_screech`, and rolls ~52% chance of non-overlapping viewport text via `ViewportTextLayoutManager`.
+
+### 7 New Sleep-Triggered Horror Events (`#138`–`#144` -> 144 Total Events)
+- Added `SleepHorrorController` hooking `CanPlayerSleepEvent`, `SleepFinishedTimeEvent`, `PlayerWakeUpEvent`, and `PlayerTickEvent.Post` with per-player cooldowns and safe spawn-point preservation:
+  - `#138 The Wrong Morning`, `#139 Standing Over The Bed`, `#140 Circling The House`, `#141 Sleepwalk Relocation`, `#142 Dream-Flash Corridor`, `#143 Someone Else In The Room`, and `#144 The False Dawn`.
+- Updated `/stillhere` commands (`force/event <1..144>`, `spawn blank_player_stalker`, `animal <stare|corrupt>`, `fog <status|test|clear>`, remastered `jumpscare <entity>`), Field Journal sleep notes, Archive Settings config toggles, and `en_us.json`.
+
 ## [1.4.0] - 2026-12-31
 ### Two Brand-New Overworld Entities (`SEEN` & `UNSEEN`)
 - Built, textured, rigged, animated, and visually verified both entities in Blockbench MCP (`geckolib_model`, `-Z` facing, `0` geometry issues) and added natural Overworld Biome Modifier spawns (`overworld_stalkers.json`) with dry-ground and regional-cap spawn predicates:

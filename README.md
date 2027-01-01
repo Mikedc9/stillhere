@@ -1,4 +1,4 @@
-# stillhere (v1.4.0)
+# stillhere (v1.5.0)
 
 A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted emotional arc — beginning in oppressive, terrifying hostility before slowly collapsing into overwhelming guilt, nostalgia, and existential loneliness.
 
@@ -6,7 +6,30 @@ A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted 
 
 ---
 
-## What's New in v1.4.0 (Entity Overhaul, Visibility & Structure Fixes, Maximum Horror)
+## What's New in v1.5.0 (Smarter Stalkers, 1.5s Gaze Lock, Entity Fog, Corrupted Animals, Sleep Events & Audio Overhaul)
+- **Corrupted Steve (`BLANK_PLAYER`) Distant Overworld Stalking:**
+  - Spawns naturally at **40–68 blocks away** on solid dry ground (tree edges, hilltops, open plains — strictly out-of-FOV, never in water or walls), standing completely motionless with its signature **head tilt (`head_tilt_40_snap`)**.
+  - **Exact 5-Second Vanish Rule:** The moment you look directly at `BLANK_PLAYER` (server `ClipContext.Block.VISUAL` check), a **100-tick (5-second)** timer begins — it keeps staring silently with a brief subtle glitch twitch and faint hum (no chase, no damage), then vanishes cleanly in ash/smoke. Also despawns cleanly if ignored for ~18s or approached within 14 blocks.
+- **Distant Entity Spawns, Strict 1.5-Second Gaze Lock & Dynamic Entity-Proximity Fog:**
+  - **Further Spawns:** Natural Overworld stalkers spawn at **32–64 blocks** in open sky (`40–68` for `BLANK_PLAYER`) and **18–32 blocks** inside tight caves/corridors, always out-of-FOV on dry ground with 2+ headroom (`clientTrackingRange` bumped to `96`).
+  - **Strict 1.5s (30-Tick) Direct Gaze Trigger:** Refactored gaze detection for `SEEN`, `UNSEEN`, and `OUTLINE` to require a tight view cone (`dot >= 0.965` aimed at the entity bounding box) + unobstructed server raycast (`ClipContext.Block.VISUAL`) held for **30 continuous ticks (1.5s)** (with 3-tick mouse-jitter grace & fast look-away decay) plus subtle escalating dread feedback (FOV tighten + low rising drone/breath) right before snapping.
+  - **Dynamic Entity-Proximity Fog (`EntityFogController`):** Smoothly rolls in eerie cold-dusk/pale-gray fog (`~2.5s` fade-in) whenever `SEEN`, `UNSEEN`, `BLANK_PLAYER`, `OUTLINE`, or `NULL_CHUNK` is active within **75 blocks** in the Overworld (keeping silhouettes readable at 28–45 blocks while swallowing the horizon), and smoothly fades out (`~3.5s`) when gone. Never overrides `Whiteout` or custom dimensions and resets cleanly on disconnect/dimension change.
+- **Louder Remastered Jumpscares & Proximity-Only Screen Thuds Fix:**
+  - **Remastered Horror Audio:** Generated 5 distinct, dense, horrifying entity jumpscare signatures (`jumpscare_seen`, `jumpscare_unseen`, `jumpscare_blank_player`, `jumpscare_null_chunk`, `jumpscare_snap`) and remastered all core jumpscare SFX cleanly to **mono** with **0.08–0.12s silence pre-cut**, deep 40–70 Hz sub-bass punches, dissonant metallic/analog tritone shrieks, sharp static/glass/wood cracks, 2s tinnitus tails, aggressive music/ambient ducking, and calibrated peaks (`-0.8` to `-1.4 dB`, zero clipping).
+  - **Fixed Repeated Idle Screen Thuds:** Removed ambient idle `terror >= 70` screen-thud loops completely! Heartbeat pulses (`sfx.heartbeat_thump`) are now strictly gated to **real horror entity / Corrupted Animal proximity (`<= 36 blocks`)** (or active chase/climax surges), scaling smoothly by distance with clean cooldowns and instant cutoff.
+- **Smarter Entity AI & Spatial 3D Psychological Horror Pack:**
+  - **Partial-Body Peeking & Ducking:** `OUTLINE`, `SEEN`, and `UNSEEN` can spawn half-concealed behind tree trunks, cabin corners, hill crests, or windows and physically slide/duck back behind cover if glanced at without completing the 1.5s lock.
+  - **Safe-Zone Erosion, Baiting & Aborted Scares:** Nighttime stalkers occasionally snuff a single corner torch, press briefly against glass, or rattle closed doors; eerie breadcrumbs draw curious players into distant silhouette shifts; **~22%** of tension fog/audio ducks abort cleanly into dead silence.
+  - **8 New Mono 3D Horror SFX:** Muffled `ghost_pickaxe` behind solid stone walls (carving a tiny sealed `1x2` dying-torch cavity), `wrong_footstep` 0.5s after stopping on stone/grass, `upstairs_chest` creak overhead while sorting storage, binaural `behind_exhale`, `wrong_mob_vocal`, `corrupted_animal_screech`, `breaker_pop`, `heartbeat_thump`, plus a **subtitle-only invisible stalker** in total audio silence.
+- **Uncanny Passive Animals & Hit-Triggered Corrupted Animals:**
+  - **StareFollow (Non-Hostile):** Passive land animals (`Sheep`, `Cow`, `Pig`, `Chicken`, `Horse`, untamed `Wolf`, `Rabbit`, `Goat`, etc.) occasionally freeze wandering, lock eyes on the player, and slowly walk toward them (`0.52x` speed), stopping 2.5–3 blocks away with **0 damage & 0 jumpscares** (capped to 1–3 animals nearby).
+  - **Hit-Triggered Corrupted Animals:** Striking a passive animal rolls a Corruption-scaled chance (**0%** at 0% Corruption up to **18%** cap at 100% Corruption) to convert it into a persisted, client-synced **Corrupted Animal** (dark void/crimson overlay & particle aura, distorted screech, boosted 18–24 HP, Zombie-like chase & melee attack obeying `allowLethalEvents`, and ~52% chance of chilling non-overlapping viewport text via `ViewportTextLayoutManager`).
+- **7 New Sleep-Triggered Horror Events (`#138`–`#144` -> 144 Total Events!):**
+  - `#138 The Wrong Morning`, `#139 Standing Over The Bed`, `#140 Circling The House`, `#141 Sleepwalk Relocation`, `#142 Dream-Flash Corridor`, `#143 Someone Else In The Room`, and `#144 The False Dawn` — with per-player cooldowns and safe spawn-point preservation so sleeping is never soft-locked.
+
+---
+
+## Previously Added Highlights (v1.4.0)
 - **Two Brand-New Overworld Stalkers (`SEEN` & `UNSEEN`) — Modeled & Animated in Blockbench + GeckoLib 4.8.4:**
   - **`SEEN` (Fast Look-Triggered Chaser — Strictly Non-Lethal):** Stands eerily still until you look directly at it within ~48 blocks, then screams and sprints faster than player sprint (leaping ledges & flinging wooden doors open). On catch, triggers a full-screen `SEEN` jumpscare and deals **Corruption-scaled damage (`2–16 HP`, config-tweakable)** that is **hard-clamped at `1.0 HP` (0.5 hearts) and can NEVER kill the player**. Silently vanishes if not looked at for `7–10s`.
   - **`UNSEEN` (No-Chase Direct Jumpscare Stalker — Exact Per-UUID Escalating Damage):** Never chases; looking directly at it (or stepping too close) immediately slams a full-screen `UNSEEN` jumpscare onto your viewport and applies **exact per-player direct HP damage** persisted across sessions:
@@ -68,11 +91,13 @@ A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted 
 
 ## Developer & Testing Commands
 Requires operator permission level 2:
-- `/stillhere status` — Print meters, phase, corruption stage, counts (`137` events, `26` structures, `13` realms), lethality & Post-Death Mercy timer.
-- `/stillhere force <1-137>` or `/stillhere event <1-137>` — Trigger any of the 137 events (`#128`–`#137` new!).
-- `/stillhere spawn <outline|blank_player|remember|null_chunk|old_friend|the_host|seen|unseen>` — Spawn any of the 8 entities.
+- `/stillhere status` — Print meters, phase, corruption stage, counts (`144` events, `26` structures, `13` realms), lethality & Post-Death Mercy timer.
+- `/stillhere force <1-144>` or `/stillhere event <1-144>` — Trigger any of the 144 events (including Sleep Events `#138`–`#144`!).
+- `/stillhere spawn <outline|blank_player|blank_player_stalker|remember|null_chunk|old_friend|the_host|seen|unseen>` — Spawn any of the 8 entities or test the distant 5-second `BLANK_PLAYER` Overworld stalker.
+- `/stillhere animal <stare|corrupt>` — Force the nearest passive land animal into non-hostile `StareFollow` or convert it into a hostile Corrupted Animal.
+- `/stillhere fog <status|test|clear>` — Inspect, preview, or clear dynamic entity-proximity fog.
 - `/stillhere entity unseen <status|reset>` — Inspect or reset your per-UUID `UNSEEN` damage counter (`0/4/7/10/13/13+ HP`).
-- `/stillhere jumpscare <entity_name>` — Preview full-screen entity-on-screen jumpscares directly.
+- `/stillhere jumpscare <entity_name>` — Preview remastered loud horror audio + full-screen entity jumpscares directly.
 - `/stillhere structure <name>` — Build any of the 26 structures (including `abandoned_player_base` & fixed `empty_classroom`).
 - `/stillhere teleport <whiteout|old_house|zero_light|before_loaded|narrow_hall|endless_basement|attic|static_clearing|treehouse|last_campfire|unpacked_bedroom|quiet_pier|old_swing|exit>` — Enter/exit any of the 13 dimensions.
 - `/stillhere corruption stage <0-4>` / `/stillhere corruption spawn <feature>` / `/stillhere block <glitch_block_id>` / `/stillhere play <track|track_1..track_26>` / `/stillhere journal [open|give|status|reset]` / `/stillhere lethal <force|status|off|normal>` / `/stillhere closure [open|lights_on|archive_stop]` / `/stillhere reset`.
@@ -84,7 +109,7 @@ Requires **Java 21** (pinned automatically via `gradle.properties` / toolchain):
 ```bash
 ./gradlew build
 ```
-Output JAR: `build/libs/stillhere-1.4.0.jar`
+Output JAR: `build/libs/stillhere-1.5.0.jar`
 
 ## License
 All Rights Reserved.

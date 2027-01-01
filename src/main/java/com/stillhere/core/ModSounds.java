@@ -88,6 +88,21 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_STATIC_SNAP = reg("sfx.static_snap");
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_WARM_CHIME = reg("sfx.warm_chime");
 
+    // v1.5.0 Remastered Entity Jumpscare Signatures & Spatial 3D Horror SFX Pack (13 new -> 47 total SFX)
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_JUMPSCARE_SEEN = reg("sfx.jumpscare_seen");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_JUMPSCARE_UNSEEN = reg("sfx.jumpscare_unseen");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_JUMPSCARE_BLANK_PLAYER = reg("sfx.jumpscare_blank_player");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_JUMPSCARE_NULL_CHUNK = reg("sfx.jumpscare_null_chunk");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_JUMPSCARE_SNAP = reg("sfx.jumpscare_snap");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_HEARTBEAT_THUMP = reg("sfx.heartbeat_thump");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_GHOST_PICKAXE = reg("sfx.ghost_pickaxe");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_WRONG_FOOTSTEP = reg("sfx.wrong_footstep");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_UPSTAIRS_CHEST = reg("sfx.upstairs_chest");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_BEHIND_EXHALE = reg("sfx.behind_exhale");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_WRONG_MOB_VOCAL = reg("sfx.wrong_mob_vocal");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_CORRUPTED_ANIMAL_SCREECH = reg("sfx.corrupted_animal_screech");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_BREAKER_POP = reg("sfx.breaker_pop");
+
     public static final ResourceKey<JukeboxSong> TAPE_04_SUNDAY_SONG = ResourceKey.create(
             Registries.JUKEBOX_SONG,
             ResourceLocation.fromNamespaceAndPath(StillHereMod.MOD_ID, "tape_04_sunday")

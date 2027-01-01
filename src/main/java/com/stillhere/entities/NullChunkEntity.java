@@ -55,10 +55,11 @@ public class NullChunkEntity extends AbstractStillHereEntity {
                 Vec3 step = dir.normalize().scale(1.6);
                 this.setPos(this.getX() + step.x, this.getY(), this.getZ() + step.z);
             } else {
-                // Dark ambush Snap with conditional lethality roll (v1.1.0)
+                // Dark ambush Snap with conditional lethality roll + remastered NULL_CHUNK jumpscare audio
                 StillHereSavedData data = StillHereSavedData.get(sp.server);
                 data.addTerror(16.0);
-                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_LIGHTBULB_POP.get(), SoundSource.HOSTILE, 1.0f, 0.75f);
+                com.stillhere.audio.SoundDirector.playJumpscareSignature(sp, "null_chunk");
+                StillHereNetworking.sendClientUi(sp, "ENTITY_JUMPSCARE", "null_chunk", 16);
                 boolean killed = com.stillhere.core.LethalityEngine.resolveCatch(
                         sp,
                         com.stillhere.core.LethalityEngine.LEFT_IN_DARK,

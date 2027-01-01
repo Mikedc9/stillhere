@@ -224,6 +224,128 @@ public final class SafePlacementHelper {
         return true;
     }
 
+    /**
+     * Returns true if `pos` is outside the direct view cone of all nearby living survival/adventure players
+     * (dot < maxDot) so horror entities never visibly pop into existence right in front of the player's crosshair.
+     */
+    public static boolean isOutOfPlayerFov(ServerLevel level, BlockPos pos, double maxDot) {
+        Vec3 center = Vec3.atCenterOf(pos).add(0.0, 1.0, 0.0);
+        for (ServerPlayer sp : level.players()) {
+            if (!sp.isAlive() || sp.isSpectator()) continue;
+            if (sp.distanceToSqr(center) > 96.0 * 96.0) continue;
+            Vec3 toPos = center.subtract(sp.getEyePosition());
+            if (toPos.lengthSqr() < 0.01) return false;
+            double dot = sp.getLookAngle().normalize().dot(toPos.normalize());
+            if (dot >= maxDot) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Finds a dry, solid-ground, 2+ headroom position at [minDist..maxDist] blocks away from `player`
+     * that is strictly outside the player's active crosshair view cone (dot < 0.50).
+     */
+    public static Optional<BlockPos> findSafeDistantOutOfFov(ServerPlayer player, int minDist, int maxDist) {
+        ServerLevel level = player.serverLevel();
+        var rng = level.getRandom();
+        Vec3 look = player.getLookAngle().multiply(1.0, 0.0, 1.0);
+        if (look.lengthSqr() < 0.005) look = new Vec3(0.0, 0.0, 1.0);
+        else look = look.normalize();
+
+        boolean underground = isUnderground(level, player.blockPosition());
+        for (int attempt = 0; attempt < 28; attempt++) {
+            double angle = rng.nextDouble() * Math.PI * 2.0;
+            double dist = minDist + rng.nextDouble() * Math.max(1, maxDist - minDist);
+            double dx = Math.cos(angle) * dist;
+            double dz = Math.sin(angle) * dist;
+
+            // Reject spots directly inside the front view cone so entity never pops in before crosshair
+            Vec3 dir = new Vec3(dx, 0.0, dz).normalize();
+            if (look.dot(dir) > 0.45) continue;
+
+            int tx = (int) Math.floor(player.getX() + dx);
+            int tz = (int) Math.floor(player.getZ() + dz);
+            BlockPos base = underground
+                    ? new BlockPos(tx, player.getBlockY(), tz)
+                    : new BlockPos(tx, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz), tz);
+            if (!level.isLoaded(base)) continue;
+
+            BlockPos safe = findSafeGround(level, base, underground ? 8 : 6);
+            if (!isSafeStandPos(level, safe) || !hasHeadroom(level, safe, 2)) continue;
+            // Ensure dry surface (not standing over open water/ice/leaves)
+            BlockState floor = level.getBlockState(safe.below());
+            if (floor.is(BlockTags.LEAVES) || floor.is(Blocks.ICE) || floor.is(Blocks.WATER) || floor.is(Blocks.LAVA)) continue;
+            if (!isOutOfPlayerFov(level, safe, 0.52)) continue;
+            double actualDist = Math.sqrt(safe.distToCenterSqr(player.position()));
+            if (actualDist < minDist - 2.0 || actualDist > maxDist + 6.0) continue;
+            return Optional.of(safe);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Represents a half-concealed peeking anchor right beside a tree trunk, cabin corner, wall, or hill crest,
+     * along with the adjacent `hidePos` behind the cover block so the entity can physically duck back out of sight.
+     */
+    public record CoverPeekSpot(BlockPos peekPos, BlockPos hidePos, BlockPos coverBlock) {}
+
+    public static Optional<CoverPeekSpot> findCoverPeekSpot(ServerLevel level, ServerPlayer player, int minDist, int maxDist) {
+        var rng = level.getRandom();
+        Vec3 look = player.getLookAngle().multiply(1.0, 0.0, 1.0);
+        if (look.lengthSqr() < 0.005) look = new Vec3(0.0, 0.0, 1.0);
+        else look = look.normalize();
+
+        boolean underground = isUnderground(level, player.blockPosition());
+        for (int attempt = 0; attempt < 36; attempt++) {
+            double angle = rng.nextDouble() * Math.PI * 2.0;
+            double dist = minDist + rng.nextDouble() * Math.max(1, maxDist - minDist);
+            double dx = Math.cos(angle) * dist;
+            double dz = Math.sin(angle) * dist;
+
+            Vec3 toSpot = new Vec3(dx, 0.0, dz).normalize();
+            if (look.dot(toSpot) > 0.50) continue; // Out-of-FOV spawn
+
+            int tx = (int) Math.floor(player.getX() + dx);
+            int tz = (int) Math.floor(player.getZ() + dz);
+            BlockPos probe = underground
+                    ? new BlockPos(tx, player.getBlockY(), tz)
+                    : new BlockPos(tx, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz), tz);
+            if (!level.isLoaded(probe)) continue;
+
+            BlockPos peek = findSafeGround(level, probe, 6);
+            if (!isSafeStandPos(level, peek) || !hasHeadroom(level, peek, 2)) continue;
+            BlockState floor = level.getBlockState(peek.below());
+            if (floor.is(BlockTags.LEAVES) || floor.is(Blocks.WATER) || floor.is(Blocks.ICE)) continue;
+
+            // Look for an adjacent vertical cover pillar (tree trunk, wall corner, plank/stone/glass edge)
+            net.minecraft.core.Direction[] cardinals = {
+                    net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH,
+                    net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST
+            };
+            for (net.minecraft.core.Direction dir : cardinals) {
+                BlockPos coverBase = peek.relative(dir);
+                BlockState c1 = level.getBlockState(coverBase);
+                BlockState c2 = level.getBlockState(coverBase.above());
+                boolean validCover = (c1.blocksMotion() && c2.blocksMotion())
+                        || c1.is(BlockTags.LOGS) || c1.is(BlockTags.PLANKS) || c1.is(Blocks.GLASS_PANE);
+                if (!validCover) continue;
+
+                // Compute hidePos directly behind the cover block relative to player
+                Vec3 awayFromPlayer = Vec3.atCenterOf(coverBase).subtract(player.position()).multiply(1, 0, 1);
+                if (awayFromPlayer.lengthSqr() < 0.01) continue;
+                awayFromPlayer = awayFromPlayer.normalize();
+                BlockPos hide = findSafeGround(level, BlockPos.containing(
+                        coverBase.getX() + 0.5 + awayFromPlayer.x * 1.45,
+                        coverBase.getY(),
+                        coverBase.getZ() + 0.5 + awayFromPlayer.z * 1.45), 3);
+                if (isSafeStandPos(level, hide) && !hide.equals(peek)) {
+                    return Optional.of(new CoverPeekSpot(peek, hide, coverBase));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
     private SafePlacementHelper() {
     }
 }

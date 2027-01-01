@@ -1532,6 +1532,24 @@ public final class EventRegistry {
             d.addCorruption(6.0);
             d.addTerror(12.0);
         });
+
+        // =========================================================================
+        // v1.5.0 — 7 NEW SLEEP-TRIGGERED HORROR EVENTS (#138 - #144 -> 144 TOTAL!)
+        // =========================================================================
+        reg(138, "The Wrong Morning", EventPool.J_DARK_PSYCH_SNAP, 0, 4, false, 4800, (p, d) ->
+                SleepHorrorController.triggerEvent(p, 138, null));
+        reg(139, "Standing Over The Bed", EventPool.G_ACUTE_SNAP, 0, 4, true, 4800, (p, d) ->
+                SleepHorrorController.triggerEvent(p, 139, null));
+        reg(140, "Circling The House", EventPool.F_AUDIO_ANOMALY, 0, 4, false, 4400, (p, d) ->
+                SleepHorrorController.triggerEvent(p, 140, null));
+        reg(141, "Sleepwalk Relocation", EventPool.J_DARK_PSYCH_SNAP, 1, 4, false, 5200, (p, d) ->
+                SleepHorrorController.triggerEvent(p, 141, null));
+        reg(142, "Dream-Flash Corridor", EventPool.G_ACUTE_SNAP, 1, 4, true, 6000, (p, d) ->
+                SleepHorrorController.triggerEvent(p, 142, null));
+        reg(143, "Someone Else In The Room", EventPool.F_AUDIO_ANOMALY, 0, 4, false, 4400, (p, d) ->
+                SleepHorrorController.triggerEvent(p, 143, null));
+        reg(144, "The False Dawn", EventPool.G_ACUTE_SNAP, 1, 4, true, 5400, (p, d) ->
+                SleepHorrorController.triggerEvent(p, 144, null));
     }
 
     private EventRegistry() {

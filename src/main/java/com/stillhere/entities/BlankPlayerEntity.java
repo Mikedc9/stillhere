@@ -1,5 +1,6 @@
 package com.stillhere.entities;
 
+import com.stillhere.audio.SoundDirector;
 import com.stillhere.core.ModSounds;
 import com.stillhere.core.SliceHooks;
 import com.stillhere.core.StillHereNetworking;
@@ -18,9 +19,15 @@ import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 
 /**
- * BLANK_PLAYER: Degraded Beta-era monochrome player rig with sunken black eyes & glitch-tear planes.
- * Centerpiece of Event #87 (Whiteout).
- * States: 0=stand_still, 1=head_tilt_40_snap, 2=glitch_jitter, 3=sprint_chase, 4=grab_camera.
+ * BLANK_PLAYER: Degraded Beta-era monochrome Steve-skinned entity with sunken black eyes & glitch-tear planes.
+ * Modes:
+ * 1. Event #87 (Whiteout) chaser (`whiteoutChaser = true`): extended ~18s buildup -> accelerating sprint chase.
+ * 2. v1.5.0 Distant Overworld Stalker (`distantOverworldStalker = true`):
+ *    - Spawns 40-68 blocks away on solid dry ground, tree edges, hilltops, or plains.
+ *    - Stands completely motionless facing the player with eerie head tilt (`head_tilt_40_snap`).
+ *    - 5-Second Vanish Rule: the moment the player actively looks directly at it, starts a 100-tick (5s) countdown
+ *      (motionless tilted stare + subtle brief glitch twitch/hum, zero chase, zero damage), then vanishes cleanly.
+ *    - Also vanishes cleanly if ignored for ~18s or if the player approaches within 14 blocks.
  */
 public class BlankPlayerEntity extends AbstractStillHereEntity {
     public static final int STATE_STAND = 0;
@@ -29,7 +36,16 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
     public static final int STATE_CHASE = 3;
     public static final int STATE_GRAB = 4;
 
+    private static final int LOOKED_VANISH_TICKS = 100; // Exact 5 seconds (100 ticks)
+    private static final int UNSEEN_MAX_TICKS = 360;    // ~18 seconds if player never looks at it
+    private static final double TOO_CLOSE_VANISH_DIST = 14.0;
+
     private boolean whiteoutChaser = false;
+    private boolean distantOverworldStalker = false;
+    private int stalkerAgeTicks = 0;
+    private boolean lookedAtTriggered = false;
+    private int lookedCountdownTicks = -1;
+
     private int chaseTimer = 0;
     private int chaseStartTick = 360; // ~18s exploration & sighting buildup before chase starts
     private boolean chaseStarted = false;
@@ -40,16 +56,43 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
 
     public void setWhiteoutChaser(boolean chaser) {
         this.whiteoutChaser = chaser;
+        if (chaser) this.distantOverworldStalker = false;
         this.chaseTimer = 0;
         this.chaseStartTick = 360;
         this.chaseStarted = false;
         this.setAnimState(STATE_STAND);
     }
 
+    public void setDistantOverworldStalker(boolean stalker) {
+        this.distantOverworldStalker = stalker;
+        if (stalker) {
+            this.whiteoutChaser = false;
+            this.stalkerAgeTicks = 0;
+            this.lookedAtTriggered = false;
+            this.lookedCountdownTicks = -1;
+            this.setAnimState(STATE_HEAD_SNAP);
+        }
+    }
+
+    public boolean isDistantOverworldStalker() {
+        return this.distantOverworldStalker;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double dist) {
+        return distantOverworldStalker && dist > 120.0 * 120.0;
+    }
+
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide()) return;
+        if (this.level().isClientSide() || !(this.level() instanceof ServerLevel sl)) return;
+
+        // Mode 2: v1.5.0 Distant Overworld Stalking (40-68b away, tilted head, 5s vanish after direct look)
+        if (distantOverworldStalker) {
+            tickDistantOverworldStalker(sl);
+            return;
+        }
 
         Player nearest = this.level().getNearestPlayer(this, 180.0);
         if (!(nearest instanceof ServerPlayer sp)) return;
@@ -63,8 +106,7 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
             return;
         }
 
-        // Event #87 Whiteout v1.4.0 extended choreography:
-        // ~18s buildup (0..360 ticks) -> ~30-35s escalating chase (360..1080 ticks) -> max 75s cap (1500 ticks)
+        // Mode 1: Event #87 Whiteout extended choreography
         StillHereSavedData data = StillHereSavedData.get(sp.server);
         Vec3 dir = sp.position().subtract(this.position());
         double dist = dir.length();
@@ -84,7 +126,6 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
                 sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.0f, 0.88f);
             }
 
-            // Start chase at ~18s (360 ticks), or earlier (after 10s) if player walks right up within 8 blocks
             if (chaseTimer >= chaseStartTick || (chaseTimer >= 200 && dist < 8.5)) {
                 chaseStarted = true;
                 chaseStartTick = chaseTimer;
@@ -98,14 +139,13 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
         int chaseElapsed = chaseTimer - chaseStartTick;
         setAnimState(STATE_CHASE);
 
-        // Escalating pursuit speed: starts close to sprint (0.275) for a real 25-35s chase, then accelerates to 0.345!
         double speed = Math.min(0.35, 0.272 + (chaseElapsed / 700.0) * 0.075);
         if (dist > 0.1) {
             Vec3 step = dir.normalize().scale(speed);
             this.setDeltaMovement(step.x, this.getDeltaMovement().y, step.z);
             this.setPos(this.getX() + step.x, this.getY(), this.getZ() + step.z);
         }
-        if (this.level() instanceof ServerLevel sl && chaseTimer % 2 == 0) {
+        if (chaseTimer % 2 == 0) {
             sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.0, this.getZ(), 5, 0.3, 0.6, 0.3, 0.01);
         }
         if (chaseElapsed == 200) {
@@ -115,14 +155,12 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
             StillHereNetworking.sendViewport(sp, "WHY DID YOU LEAVE US IN THE DARK", 0xFFFFFF, 0, 80, 6.0f);
             StillHereNetworking.syncStateWithTransient(sp, data, 0, 3, 0.9f, 55, false, 0, 0, 0, false);
         } else if (chaseElapsed == 640) {
-            // Brief late-chase freeze & heavy glitch tear as it catches up (~50s total)
             StillHereNetworking.syncStateWithTransient(sp, data, 45, 3, 1.0f, 65, false, 0, 0, 0, false);
         }
 
-        // Hitbox touch OR max cap (~75s = 1500 ticks) -> jumpscare finale + conditional lethality or snap-back
         if (dist < 2.2 || chaseTimer >= 1500) {
             setAnimState(STATE_GRAB);
-            sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_SNAP_BOOM.get(), SoundSource.HOSTILE, 1.25f, 0.7f);
+            SoundDirector.playJumpscareSignature(sp, "blank_player");
             StillHereNetworking.sendClientUi(sp, "ENTITY_JUMPSCARE", "blank_player", 18);
             boolean ranOrProvoked = sp.isSprinting() || data.getEntityAttackCount() > 0;
             boolean killed = false;
@@ -140,6 +178,92 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
             }
             this.discard();
         }
+    }
+
+    private void tickDistantOverworldStalker(ServerLevel sl) {
+        // Stand completely motionless
+        this.getNavigation().stop();
+        Vec3 vel = this.getDeltaMovement();
+        this.setDeltaMovement(0.0, Math.min(0.0, vel.y), 0.0);
+
+        ServerPlayer nearest = null;
+        double bestDistSq = 96.0 * 96.0;
+        for (ServerPlayer sp : sl.players()) {
+            if (!sp.isAlive() || sp.isSpectator()) continue;
+            double dSq = sp.distanceToSqr(this);
+            if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                nearest = sp;
+            }
+        }
+
+        if (nearest == null) {
+            vanishSilently(sl);
+            return;
+        }
+
+        double dist = Math.sqrt(bestDistSq);
+        // Face the player with eerie tilted head stare
+        Vec3 toPlayer = nearest.position().subtract(this.position());
+        float yaw = (float) (Math.atan2(toPlayer.z, toPlayer.x) * (180.0 / Math.PI)) - 90.0F;
+        this.setYRot(yaw);
+        this.setYBodyRot(yaw);
+        this.setYHeadRot(yaw);
+        this.getLookControl().setLookAt(nearest, 45.0F, 45.0F);
+
+        // Cleanly vanish if player closes within 14 blocks so it never lingers awkwardly
+        if (dist < TOO_CLOSE_VANISH_DIST) {
+            vanishSilently(sl);
+            return;
+        }
+
+        // 5-Second Vanish Rule: starts the moment player actively looks at BLANK_PLAYER (direct LOS gaze)
+        if (!lookedAtTriggered) {
+            stalkerAgeTicks++;
+            setAnimState(STATE_HEAD_SNAP);
+
+            if (GazeLockHelper.isDirectlyAimedAt(nearest, this, 84.0)) {
+                lookedAtTriggered = true;
+                lookedCountdownTicks = LOOKED_VANISH_TICKS; // 100 ticks = 5.0 seconds
+                // Faint distant static hum — no chase, no damage
+                sl.playSound(null, nearest.blockPosition(), ModSounds.SFX_VOID_HUM.get(), SoundSource.AMBIENT, 0.28f, 0.78f);
+                return;
+            }
+
+            // Never looked at for ~18s -> cleanly despawn
+            if (stalkerAgeTicks >= UNSEEN_MAX_TICKS) {
+                vanishSilently(sl);
+            }
+            return;
+        }
+
+        // Counting down 5 seconds since first looked at: keep staring silently with tilted head
+        lookedCountdownTicks--;
+        if (lookedCountdownTicks <= 52 && lookedCountdownTicks >= 45) {
+            // Brief subtle glitch twitch halfway through the 5-second stare
+            setAnimState(STATE_JITTER);
+        } else {
+            setAnimState(STATE_HEAD_SNAP);
+        }
+
+        if (lookedCountdownTicks <= 0) {
+            vanishSilently(sl);
+        }
+    }
+
+    private void vanishSilently(ServerLevel sl) {
+        sl.sendParticles(ParticleTypes.ASH, this.getX(), this.getY() + 1.1, this.getZ(), 18, 0.32, 0.85, 0.32, 0.015);
+        sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.9, this.getZ(), 10, 0.28, 0.7, 0.28, 0.01);
+        this.discard();
+    }
+
+    @Override
+    protected void onPlayerStruck(ServerPlayer player) {
+        if (distantOverworldStalker && this.level() instanceof ServerLevel sl) {
+            vanishSilently(sl);
+            return;
+        }
+        super.onPlayerStruck(player);
     }
 
     @Override

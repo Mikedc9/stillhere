@@ -110,12 +110,13 @@ public final class ActiveHorrorScenarios {
         long now = level.getGameTime();
         Long armedUntil = BED_DENIAL_ARMED_UNTIL.get(player.getUUID());
         boolean explicitlyArmed = armedUntil != null && now <= armedUntil;
-        boolean passiveTrigger = !explicitlyArmed && data.getTerror() >= 55.0 && RNG.nextInt(3) == 0;
+        boolean passiveTrigger = !explicitlyArmed && data.getTerror() >= 68.0 && RNG.nextInt(8) == 0;
 
         if (!explicitlyArmed && !passiveTrigger) return;
         BED_DENIAL_ARMED_UNTIL.remove(player.getUUID());
 
-        // Refuse sleep cleanly!
+        // Preserve player's spawn point cleanly before refusing sleep!
+        player.setRespawnPosition(level.dimension(), event.getPos(), player.getYRot(), false, true);
         event.setProblem(Player.BedSleepingProblem.OTHER_PROBLEM);
         triggerBedDenialSequence(level, player, data, event.getPos());
     }
@@ -254,7 +255,7 @@ public final class ActiveHorrorScenarios {
             if (st.getBlock() instanceof DoorBlock) {
                 level.setBlock(t.anchorPos, st.setValue(DoorBlock.OPEN, true), 3);
             }
-            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.3f, 0.75f);
+            SoundDirector.playJumpscareSignature(p, "null_chunk");
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
             if (SafePlacementHelper.enforceEntityCap(level, p)) {
                 NullChunkEntity nc = ModEntities.NULL_CHUNK.get().create(level);
@@ -293,7 +294,7 @@ public final class ActiveHorrorScenarios {
             }
         }
         if (t.ticks == 60) {
-            SoundDirector.playSfx(p, ModSounds.SFX_SPRINT_STEPS.get(), 1.2f, 0.9f);
+            SoundDirector.playJumpscareSignature(p, "blank_player");
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 16);
             if (SafePlacementHelper.enforceEntityCap(level, p)) {
                 BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(level);
@@ -363,6 +364,7 @@ public final class ActiveHorrorScenarios {
             StillHereNetworking.sendFakeSubtitle(p, "Heavy sprinting (right behind your shoulder)", 0, 0, -1, 35);
         }
         if (t.ticks == 75) {
+            SoundDirector.playJumpscareSignature(p, "blank_player");
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 18);
             if (SafePlacementHelper.enforceEntityCap(level, p)) {
                 BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(level);
@@ -398,8 +400,7 @@ public final class ActiveHorrorScenarios {
     private static boolean tickBrokenHeartbeat(ServerLevel level, ServerPlayer p, StillHereSavedData d, Task t) {
         if (t.ticks == 95) {
             SoundDirector.triggerDeadAir(p, 25);
-            SoundDirector.playSfx(p, ModSounds.SFX_FUSE_POP.get(), 1.25f, 0.7f);
-            SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.75f);
+            SoundDirector.playJumpscareSignature(p, "null_chunk");
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 22);
             StillHereNetworking.syncStateWithTransient(p, d, 18, 2, 1.0f, 28, false, 0, 0, 0, false);
             StillHereNetworking.sendViewport(p, "YOU THOUGHT YOU WERE SAFE.", 0xFF2222, 0, 65, 6.5f);
@@ -483,8 +484,7 @@ public final class ActiveHorrorScenarios {
             var ent = t.entityUuid != null ? level.getEntity(t.entityUuid) : null;
             if (ent != null) ent.discard();
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "seen", 22);
-            SoundDirector.playSnapBoom(p);
-            SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.7f);
+            SoundDirector.playJumpscareSignature(p, "seen");
             StillHereNetworking.sendViewport(p, "RIGHT BEHIND YOU.", 0xFF3333, 0, 55, 6.0f);
             d.addTerror(18.0);
             return true;
@@ -518,8 +518,7 @@ public final class ActiveHorrorScenarios {
             StillHereNetworking.sendFakeSubtitle(p, "Heavy wet footsteps race inside the dark wall", 0, 0, 1, 25);
         } else if (t.ticks == 64) {
             p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 75, 0, false, false));
-            SoundDirector.playSfx(p, ModSounds.SFX_LIGHTBULB_POP.get(), 1.25f, 0.75f);
-            SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.72f);
+            SoundDirector.playJumpscareSignature(p, "null_chunk");
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 20);
             StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 12);
             StillHereNetworking.sendViewport(p, "THE DARK REACHED YOU.", 0xFFDDDD, 0, 55, 5.0f);
@@ -570,7 +569,7 @@ public final class ActiveHorrorScenarios {
             var ent = t.entityUuid != null ? level.getEntity(t.entityUuid) : null;
             if (ent != null) ent.discard();
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "seen", 22);
-            SoundDirector.playSnapBoom(p);
+            SoundDirector.playJumpscareSignature(p, "seen");
             StillHereNetworking.sendViewport(p, "IT ONLY MOVED IN THE FLASH.", 0xFFFFFF, 0, 55, 5.5f);
             d.addTerror(18.0);
             return true;
@@ -602,7 +601,7 @@ public final class ActiveHorrorScenarios {
     // #135 Bed Denial: jumpscare beat + cleanly restore temporary floor crack after 42 ticks
     private static boolean tickBedDenialRestore(ServerLevel level, ServerPlayer p, StillHereSavedData d, Task t) {
         if (t.ticks == 16) {
-            SoundDirector.playSfx(p, ModSounds.SFX_CEILING_SPLINTER.get(), 1.2f, 0.75f);
+            SoundDirector.playJumpscareSignature(p, "unseen");
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "unseen", 18);
         }
         if (t.ticks >= 44) {
@@ -622,8 +621,7 @@ public final class ActiveHorrorScenarios {
             SoundDirector.triggerDeadAir(p, 32);
             StillHereNetworking.sendFakeSubtitle(p, "Heartbeat stops completely", 0, 0, 0, 35);
         } else if (t.ticks == 168) {
-            SoundDirector.playBinauralBehind(p, ModSounds.SFX_STATIC_SNAP.get(), 1.3f, 0.8f, RNG.nextBoolean() ? -1.4 : 1.4, 1.0);
-            SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.25f, 0.72f);
+            SoundDirector.playJumpscareSignature(p, "snap");
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "outline", 18);
             StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 10);
             d.addTerror(14.0);
@@ -672,8 +670,7 @@ public final class ActiveHorrorScenarios {
             String pick = pool[RNG.nextInt(pool.length)];
             StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", pick, 20);
             StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 10);
-            SoundDirector.playSnapBoom(p);
-            SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.72f);
+            SoundDirector.playJumpscareSignature(p, pick);
             StillHereNetworking.sendViewport(p, "IT WASN'T OVER.", 0xFF3333, 0, 48, 6.0f);
             d.addTerror(12.0);
             return true;

@@ -188,6 +188,8 @@ public final class EventDirector {
             // Ladder event only when actually near ladders or climbing
             case 109 -> player.onClimbable() || SafePlacementHelper.findNearestBlock(level, bp, 4,
                     st -> st.is(net.minecraft.world.level.block.Blocks.LADDER)).isPresent();
+            // Sleep-only events (#138-#144) are triggered cleanly by SleepHorrorController during actual sleep (or /stillhere force)
+            case 138, 139, 140, 141, 142, 143, 144 -> false;
             // Sleep / night-biased scares
             case 66, 86 -> night || indoors;
             // Nostalgic memory realms (#123-#127) prefer calm open moments, not mid-combat

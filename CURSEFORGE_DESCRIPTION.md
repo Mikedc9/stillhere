@@ -1,15 +1,30 @@
-# stillhere v1.4.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
+# stillhere v1.5.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
 
 **Nothing evil invaded your world. It's just terrified of being left alone in the dark again.**
 
 `stillhere` inverts the typical slow-burn horror curve:
-- **Night 1 – Day 3:** Brutal, oppressive hostility — full-screen entity-on-screen jumpscares, `SEEN` & `UNSEEN` Overworld stalkers, Broken-Script reality tears, micro-camera hijacks, blackout torch waves, **`Whiteout`** (#87), **`Zero Light`** (#102), **`The Narrow Hall`** (#119), **`The Endless Basement`** (#120), **`The Attic Between Walls`** (#121), and **`The Static Clearing`** (#122).
-- **Mid-Game:** The mask cracks. It replays your own footsteps, builds haunted missing-wall echoes of your own base in the fog, peers out from behind your inventory grid, pleads on your Pause menu, and pulls you onto **`Before It Loaded`** (#103) and **`The Old House`** (#101).
+- **Night 1 – Day 3:** Brutal, oppressive hostility — remastered full-screen jumpscares, distant Overworld `BLANK_PLAYER` / `SEEN` / `UNSEEN` stalkers rolling in cold dusk fog, 1.5-second gaze locks, cover-peeking predators, sleep nightmares (`#138`–`#144`), Broken-Script reality tears, and horrifying isolated realms (`Whiteout`, `Zero Light`, `The Narrow Hall`, `The Endless Basement`, `The Attic Between Walls`, `The Static Clearing`).
+- **Mid-Game:** The mask cracks. Passive animals quietly freeze and follow you unblinkingly — and hitting one under rising Corruption risks awakening a hostile **Corrupted Animal**. It replays your footsteps, erodes your corner torches at night, pleads on your Pause menu, and pulls you onto **`Before It Loaded`** (#103) and **`The Old House`** (#101).
 - **Late-Game:** Aggressive scares taper into devastating stillness, bittersweet memories (**`The Half-Built Treehouse`**, **`The Last Campfire`**, **`The Unpacked Bedroom`**, **`The Quiet Pier`**, **`The Old Swing`**), and overwhelming guilt — leading to a quiet, un-corrupted morning where you choose how the archive ends.
 
 ---
 
-## What's New in v1.4.0
+## What's New in v1.5.0
+- **Corrupted Steve (`BLANK_PLAYER`) Distant Overworld Stalking:** Spawns naturally **40–68 blocks away** on solid dry ground, standing motionless with its tilted head (`head_tilt_40_snap`). Once you look directly at it, a **5-second (100-tick)** countdown runs before it silently dissolves into ash — zero chase, zero damage.
+- **Further Spawns, Strict 1.5s Gaze Lock & Smooth Entity-Proximity Fog:**
+  - Natural stalkers spawn further away (**32–64b** open Overworld, **18–32b** caves, strictly out-of-FOV on solid ground).
+  - Look-triggered entities (`SEEN`, `UNSEEN`, `OUTLINE`) require a tight crosshair cone (`dot >= 0.965`) + unobstructed `ClipContext.Block.VISUAL` raycast held for **1.5 continuous seconds (30 ticks)** with subtle escalating dread feedback right before snapping — eliminating accidental triggers!
+  - Thick cold-dusk **Dynamic Entity Fog** rolls in smoothly whenever a horror stalker is active within **75 blocks** in the Overworld and fades back out cleanly when gone (never overriding `Whiteout`).
+- **Louder Remastered Jumpscares & Proximity-Only Heartbeat Thuds:**
+  - Remastered all core jumpscares and added 5 distinct entity audio signatures (`SEEN`, `UNSEEN`, `BLANK_PLAYER`, `NULL_CHUNK`, `SNAP`) with silence pre-cuts, 40–70 Hz sub-bass punches, metallic dissonant shrieks, sharp cracks, 2s tinnitus tails, and zero digital clipping.
+  - Eliminated constant idle screen thuds completely — heartbeat thumps now trigger **strictly** when an active horror entity or Corrupted Animal is within `<= 36 blocks`!
+- **Smarter Predator AI & 8 New Spatial 3D Horror SFX:** Cover peeking & smooth ducking behind trees/corners/windows, nighttime corner-torch snuffing & door rattling, investigation bait traps, ~22% clean aborted scares into dead silence, muffled cave ghost pickaxe (`1x2` sealed dying-torch cavity), post-stop wrong-surface footsteps, upstairs chest creaks, binaural rear-camera exhales, and subtitle-only invisible stalkers.
+- **Uncanny Passive Animals & Hit-Triggered Corrupted Animals:** Passive land animals occasionally freeze, lock eyes, and slowly walk toward you (0 damage). Hitting a passive animal rolls a Corruption-scaled chance (**0%–18%**) to transform it into a Zombie-fast hostile **Corrupted Animal** with dark void/crimson distortion, screech audio, and chilling non-overlapping viewport text.
+- **7 New Sleep-Triggered Horror Events (`#138`–`#144` -> 144 Total Events!):** `The Wrong Morning`, `Standing Over The Bed`, `Circling The House`, `Sleepwalk Relocation`, `Dream-Flash Corridor`, `Someone Else In The Room`, and `The False Dawn` (with cooldowns and safe spawn-point preservation).
+
+---
+
+## Core Features Preserved (v1.0.0 – v1.4.0)
 - **2 Brand-New Overworld Entities (GeckoLib 4.8.4):**
   - **`SEEN`:** Gaunt, staring stalker that stays motionless until you look straight at it, then sprints faster than player sprint, lunges straight across your screen, and deals **Corruption-scaled damage (`2–16 HP`) that NEVER kills the player** (strictly clamped at `0.5` hearts). Dissolves if unseen for `7–10s`.
   - **`UNSEEN`:** Rigid, sunken-eyed no-chase stalker. Looking directly at it instantly slams a full-screen `UNSEEN` jumpscare onto your screen with **exact per-UUID escalating damage**: **1st = `0 HP`**, **2nd = `4 HP`**, **3rd = `7 HP`**, **4th = `10 HP`**, **5th+ = `13 HP`** (honors `Allow Lethal Events`; vanishes if unseen for `7–10s`).
@@ -33,7 +48,7 @@
 ## Core Features Preserved
 - **Dedicated Server & LAN Safe** (per-UUID profiles & client-only Mixins)
 - **Reactive Title Screen & Playable Phase 5 Closure** (`Leave the Lights On` / `Archive & Stop`)
-- **26-Track Full Stereo OST + 34 Custom SFX** + data-driven `tape_04_sunday` Jukebox disc
+- **26-Track Full Stereo OST + 47 Custom SFX** + data-driven `tape_04_sunday` Jukebox disc
 - **12 Glitched Blocks & 21 Corrupted Structures** (zero cylinder spam) + **Field Journal** + **4 Keepsakes** + **10-Node Silent Advancement Tree**
 - **Veil Shader Auto-Fallback** for Iris/Oculus compatibility
 

@@ -33,15 +33,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Comprehensive v1.4.0 dev/testing command suite: /stillhere ...
- * Supports all 137 events, 13 teleport dimensions, 26 structures, 8 entities (incl. SEEN & UNSEEN),
- * full-screen entity jumpscare previews, 12 glitched blocks, 21 Corruption features + Stages 0-4,
+ * Comprehensive v1.5.0 dev/testing command suite: /stillhere ...
+ * Supports all 144 events (incl. Sleep Events #138-#144), 13 teleport dimensions, 26 structures,
+ * 8 entities + blank_player_stalker, passive/corrupted animal testing, dynamic entity fog controls,
+ * remastered full-screen entity jumpscare previews, 12 glitched blocks, 21 Corruption features + Stages 0-4,
  * 26 OST tracks, Field Journal, and Lethality controls.
  */
 public final class StillHereCommands {
     private static final List<String> METER_NAMES = List.of("terror", "ache", "guilt", "cling", "corruption");
     private static final List<String> ENTITY_NAMES = List.of(
             "outline", "blank_player", "remember", "null_chunk", "old_friend", "the_host", "seen", "unseen"
+    );
+    private static final List<String> SPAWN_ENTITY_NAMES = List.of(
+            "outline", "blank_player", "blank_player_stalker", "remember", "null_chunk", "old_friend", "the_host", "seen", "unseen"
     );
     private static final List<String> STRUCTURE_NAMES = List.of(
             "house_loop", "shallow_basin", "hallway_09", "descent_spiral", "basement_cutout",
@@ -85,9 +89,9 @@ public final class StillHereCommands {
                         default -> StillHereConfig.COMMON.allowLethalEvents.get() ? "ON" : "OFF (config)";
                     };
                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "[stillhere v1.4.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
+                            "[stillhere v1.5.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
                             "Meters -> Terror: %.1f | Ache: %.1f | Guilt: %.1f | Cling: %.1f | Corruption: %.1f%%%n" +
-                            "Events fired: %d/137 | Structures: %d/26 | Realms: %d/13 | Empathy: %d%n" +
+                            "Events fired: %d/144 | Structures: %d/26 | Realms: %d/13 | Empathy: %d%n" +
                             "Lethality: %s | InvMode: %s | Post-Death Mercy remaining: %ds",
                             d.getPhase(), d.getCorruptionStage(), d.getClingBand().name(),
                             StillHereConfig.pace().name(), d.getClosureMode().name(),
@@ -184,12 +188,12 @@ public final class StillHereCommands {
                                     return 1;
                                 })))
 
-                // /stillhere event <1-137> & /stillhere force <1-137>
+                // /stillhere event <1-144> & /stillhere force <1-144>
                 .then(Commands.literal("event")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 137))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 144))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
                 .then(Commands.literal("force")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 137))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 144))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
 
                 // /stillhere teleport <all 13 realms | exit>
@@ -326,7 +330,7 @@ public final class StillHereCommands {
                                     return 1;
                                 }))))
 
-                // /stillhere jumpscare <entity_name> (preview full-screen entity-on-screen jumpscare!)
+                // /stillhere jumpscare <entity_name> (preview remastered loud horror audio + visuals!)
                 .then(Commands.literal("jumpscare")
                         .then(Commands.argument("entity", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(ENTITY_NAMES, b))
@@ -334,16 +338,69 @@ public final class StillHereCommands {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     String ent = StringArgumentType.getString(ctx, "entity").toLowerCase();
                                     StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", ent, 18);
-                                    SoundDirector.playSfx(player, com.stillhere.core.ModSounds.SFX_STATIC_SNAP.get(), 1.25f, 0.85f);
-                                    SoundDirector.playSfx(player, com.stillhere.core.ModSounds.SFX_SUB_DROP.get(), 1.25f, 0.75f);
-                                    ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Triggered jumpscare preview: " + ent), true);
+                                    SoundDirector.playJumpscareSignature(player, ent);
+                                    ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Triggered remastered jumpscare preview: " + ent), true);
                                     return 1;
                                 })))
+
+                // /stillhere animal <stare|corrupt>
+                .then(Commands.literal("animal")
+                        .then(Commands.literal("stare").executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            var res = com.stillhere.events.PassiveAnimalHorrorManager.forceNearestAnimalStare(player);
+                            if (res.isPresent()) {
+                                ctx.getSource().sendSuccess(() -> Component.literal(
+                                        "[stillhere] Forced StareFollow on nearest " + res.get() + " (non-hostile, 0 dmg)."), true);
+                                return 1;
+                            }
+                            ctx.getSource().sendFailure(Component.literal(
+                                    "[stillhere] No eligible passive land animal found within 28 blocks."));
+                            return 0;
+                        }))
+                        .then(Commands.literal("corrupt").executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            var res = com.stillhere.events.PassiveAnimalHorrorManager.forceNearestAnimalCorrupt(player);
+                            if (res.isPresent()) {
+                                ctx.getSource().sendSuccess(() -> Component.literal(
+                                        "[stillhere] Converted nearest " + res.get() + " into a Corrupted Animal!"), true);
+                                return 1;
+                            }
+                            ctx.getSource().sendFailure(Component.literal(
+                                    "[stillhere] No eligible passive land animal found within 28 blocks."));
+                            return 0;
+                        })))
+
+                // /stillhere fog <status|test|clear>
+                .then(Commands.literal("fog")
+                        .then(Commands.literal("status").executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            int nearby = player.serverLevel().getEntitiesOfClass(
+                                    com.stillhere.entities.AbstractStillHereEntity.class,
+                                    player.getBoundingBox().inflate(75.0)).size();
+                            StillHereNetworking.sendClientUi(player, "FOG_STATUS", "", 0);
+                            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                                    "[stillhere] Dynamic Entity Fog enabled: %s | Active horror entities within 75b: %d",
+                                    StillHereConfig.COMMON.enableDynamicEntityFog.get(), nearby)), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("test").executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            StillHereNetworking.sendClientUi(player, "FOG_TEST", "", 20 * 25);
+                            ctx.getSource().sendSuccess(() -> Component.literal(
+                                    "[stillhere] Rolling in dynamic entity-proximity fog test for 25s (run /stillhere fog clear to reset)."), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("clear").executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            StillHereNetworking.sendClientUi(player, "FOG_CLEAR", "", 0);
+                            ctx.getSource().sendSuccess(() -> Component.literal("[stillhere] Cleared dynamic entity-proximity fog."), true);
+                            return 1;
+                        })))
 
                 // /stillhere spawn <entity>
                 .then(Commands.literal("spawn")
                         .then(Commands.argument("entity", StringArgumentType.word())
-                                .suggests((c, b) -> SharedSuggestionProvider.suggest(ENTITY_NAMES, b))
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(SPAWN_ENTITY_NAMES, b))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     String id = StringArgumentType.getString(ctx, "entity").toLowerCase();

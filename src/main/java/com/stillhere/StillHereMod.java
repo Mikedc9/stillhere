@@ -3,6 +3,7 @@ package com.stillhere;
 import com.mojang.logging.LogUtils;
 import com.stillhere.commands.StillHereCommands;
 import com.stillhere.core.LethalityEngine;
+import com.stillhere.core.ModAttachments;
 import com.stillhere.core.ModBlocks;
 import com.stillhere.core.ModCreativeTabs;
 import com.stillhere.core.ModItems;
@@ -16,6 +17,9 @@ import com.stillhere.events.ActiveHorrorScenarios;
 import com.stillhere.events.ClosureManager;
 import com.stillhere.events.EventDirector;
 import com.stillhere.events.EventRegistry;
+import com.stillhere.events.PassiveAnimalHorrorManager;
+import com.stillhere.events.SleepHorrorController;
+import com.stillhere.events.StalkerBehaviorDirector;
 import com.stillhere.world.CorruptionEngine;
 import com.stillhere.world.DimensionEventController;
 import com.stillhere.world.LiminalStructureManager;
@@ -41,6 +45,7 @@ public class StillHereMod {
         modContainer.registerConfig(ModConfig.Type.COMMON, StillHereConfig.SPEC);
 
         // Core registries
+        ModAttachments.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);
         ModSounds.register(modEventBus);
@@ -57,6 +62,9 @@ public class StillHereMod {
         NeoForge.EVENT_BUS.register(LethalityEngine.class);
         NeoForge.EVENT_BUS.register(DimensionEventController.class);
         NeoForge.EVENT_BUS.register(ActiveHorrorScenarios.class);
+        NeoForge.EVENT_BUS.register(StalkerBehaviorDirector.class);
+        NeoForge.EVENT_BUS.register(PassiveAnimalHorrorManager.class);
+        NeoForge.EVENT_BUS.register(SleepHorrorController.class);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> StillHereCommands.register(e.getDispatcher()));
 
         // Slice 4 & v1.1.0 world hooks
@@ -68,6 +76,7 @@ public class StillHereMod {
             LiminalStructureManager.tickActiveLoops(level, player, data);
             DimensionEventController.tick(level, player, data);
             ActiveHorrorScenarios.tick(level, player, data);
+            StalkerBehaviorDirector.tick(level, player, data);
             CorruptionEngine.tick(level, player, data);
         };
 

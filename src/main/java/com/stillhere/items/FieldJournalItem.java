@@ -105,6 +105,13 @@ public class FieldJournalItem extends Item {
         if (d.isHouseLoopExtinguished()) {
             p4.append("The starter house finally grew dark and quiet.\n");
         }
+        int sleepCount = 0;
+        for (int sid = 138; sid <= 144; sid++) {
+            if (d.hasTriggeredEvent(sid)) sleepCount++;
+        }
+        if (sleepCount > 0) {
+            p4.append("Rest hasn't been safe lately (").append(sleepCount).append("/7 restless nights remembered).\n");
+        }
         if (!d.getJournalNotes().isEmpty()) {
             p4.append("\n");
             int start = Math.max(0, d.getJournalNotes().size() - 5);

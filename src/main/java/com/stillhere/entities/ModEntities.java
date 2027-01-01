@@ -24,31 +24,31 @@ public final class ModEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<OutlineEntity>> OUTLINE =
             ENTITY_TYPES.register("outline", () -> EntityType.Builder.of(OutlineEntity::new, MobCategory.MISC)
                     .sized(0.55F, 2.25F)
-                    .clientTrackingRange(64)
+                    .clientTrackingRange(96)
                     .build("outline"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<BlankPlayerEntity>> BLANK_PLAYER =
             ENTITY_TYPES.register("blank_player", () -> EntityType.Builder.of(BlankPlayerEntity::new, MobCategory.MISC)
                     .sized(0.6F, 1.95F)
-                    .clientTrackingRange(64)
+                    .clientTrackingRange(96)
                     .build("blank_player"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<RememberEntity>> REMEMBER =
             ENTITY_TYPES.register("remember", () -> EntityType.Builder.of(RememberEntity::new, MobCategory.MISC)
                     .sized(0.6F, 1.95F)
-                    .clientTrackingRange(64)
+                    .clientTrackingRange(96)
                     .build("remember"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<NullChunkEntity>> NULL_CHUNK =
             ENTITY_TYPES.register("null_chunk", () -> EntityType.Builder.of(NullChunkEntity::new, MobCategory.MISC)
                     .sized(0.95F, 2.2F)
-                    .clientTrackingRange(64)
+                    .clientTrackingRange(96)
                     .build("null_chunk"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<OldFriendEntity>> OLD_FRIEND =
             ENTITY_TYPES.register("old_friend", () -> EntityType.Builder.of(OldFriendEntity::new, MobCategory.MISC)
                     .sized(0.6F, 1.95F)
-                    .clientTrackingRange(64)
+                    .clientTrackingRange(96)
                     .build("old_friend"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<TheHostEntity>> THE_HOST =
@@ -57,17 +57,17 @@ public final class ModEntities {
                     .clientTrackingRange(96)
                     .build("the_host"));
 
-    // v1.4.0 — Two Brand-New Natural Overworld Horror Entities (#7 SEEN & #8 UNSEEN)
+    // v1.4.0 — Two Natural Overworld Horror Entities (#7 SEEN & #8 UNSEEN)
     public static final DeferredHolder<EntityType<?>, EntityType<SeenEntity>> SEEN =
             ENTITY_TYPES.register("seen", () -> EntityType.Builder.of(SeenEntity::new, MobCategory.MONSTER)
                     .sized(0.75F, 2.45F)
-                    .clientTrackingRange(80)
+                    .clientTrackingRange(96)
                     .build("seen"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<UnseenEntity>> UNSEEN =
             ENTITY_TYPES.register("unseen", () -> EntityType.Builder.of(UnseenEntity::new, MobCategory.MONSTER)
                     .sized(0.75F, 2.60F)
-                    .clientTrackingRange(80)
+                    .clientTrackingRange(96)
                     .build("unseen"));
 
     public static void register(IEventBus modBus) {
@@ -99,7 +99,27 @@ public final class ModEntities {
 
     public static boolean spawnByName(ServerPlayer player, String name) {
         ServerLevel level = player.serverLevel();
-        Vec3 ahead = player.position().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(10.0));
+        if ("blank_player_stalker".equals(name)) {
+            BlankPlayerEntity bp = BLANK_PLAYER.get().create(level);
+            if (bp == null) return false;
+            net.minecraft.core.BlockPos ahead = com.stillhere.world.SafePlacementHelper.findSafeAhead(player, 46);
+            double dist = Math.sqrt(ahead.distToCenterSqr(player.position()));
+            if (dist < 30.0) {
+                ahead = com.stillhere.world.SafePlacementHelper.findSafeAhead(player, 40);
+            }
+            net.minecraft.world.phys.Vec3 toPlayer = player.position().subtract(net.minecraft.world.phys.Vec3.atBottomCenterOf(ahead));
+            float yaw = (float) (Math.atan2(toPlayer.z, toPlayer.x) * (180.0 / Math.PI)) - 90.0F;
+            bp.moveTo(ahead.getX() + 0.5, ahead.getY(), ahead.getZ() + 0.5, yaw, 0.0F);
+            bp.setDistantOverworldStalker(true);
+            level.addFreshEntity(bp);
+            return true;
+        }
+        int spawnDist = switch (name) {
+            case "seen", "unseen", "outline", "blank_player" -> 36;
+            case "null_chunk" -> 24;
+            default -> 14;
+        };
+        net.minecraft.core.BlockPos safePos = com.stillhere.world.SafePlacementHelper.findSafeAhead(player, spawnDist);
         AbstractStillHereEntity entity = switch (name) {
             case "outline" -> OUTLINE.get().create(level);
             case "blank_player" -> BLANK_PLAYER.get().create(level);
@@ -118,7 +138,7 @@ public final class ModEntities {
             default -> null;
         };
         if (entity == null) return false;
-        entity.moveTo(ahead.x, player.getY(), ahead.z, player.getYRot() + 180.0F, 0.0F);
+        entity.moveTo(safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5, player.getYRot() + 180.0F, 0.0F);
         level.addFreshEntity(entity);
         return true;
     }

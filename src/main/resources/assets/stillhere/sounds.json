@@ -427,7 +427,10 @@
   },
   "sfx.static_snap": {
     "sounds": [
-      "stillhere:sfx/static_snap"
+      {
+        "name": "stillhere:sfx/static_snap",
+        "volume": 1.0
+      }
     ],
     "subtitle": "subtitles.stillhere.sfx.static_snap"
   },
@@ -436,5 +439,104 @@
       "stillhere:sfx/warm_chime"
     ],
     "subtitle": "subtitles.stillhere.sfx.warm_chime"
+  },
+  "sfx.jumpscare_seen": {
+    "sounds": [
+      {
+        "name": "stillhere:sfx/jumpscare_seen",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.stillhere.sfx.jumpscare_seen"
+  },
+  "sfx.jumpscare_unseen": {
+    "sounds": [
+      {
+        "name": "stillhere:sfx/jumpscare_unseen",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.stillhere.sfx.jumpscare_unseen"
+  },
+  "sfx.jumpscare_blank_player": {
+    "sounds": [
+      {
+        "name": "stillhere:sfx/jumpscare_blank_player",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.stillhere.sfx.jumpscare_blank_player"
+  },
+  "sfx.jumpscare_null_chunk": {
+    "sounds": [
+      {
+        "name": "stillhere:sfx/jumpscare_null_chunk",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.stillhere.sfx.jumpscare_null_chunk"
+  },
+  "sfx.jumpscare_snap": {
+    "sounds": [
+      {
+        "name": "stillhere:sfx/jumpscare_snap",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.stillhere.sfx.jumpscare_snap"
+  },
+  "sfx.heartbeat_thump": {
+    "sounds": [
+      "stillhere:sfx/heartbeat_thump"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.heartbeat_thump"
+  },
+  "sfx.ghost_pickaxe": {
+    "sounds": [
+      "stillhere:sfx/ghost_pickaxe"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.ghost_pickaxe"
+  },
+  "sfx.wrong_footstep": {
+    "sounds": [
+      "stillhere:sfx/wrong_footstep"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.wrong_footstep"
+  },
+  "sfx.upstairs_chest": {
+    "sounds": [
+      "stillhere:sfx/upstairs_chest"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.upstairs_chest"
+  },
+  "sfx.behind_exhale": {
+    "sounds": [
+      "stillhere:sfx/behind_exhale"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.behind_exhale"
+  },
+  "sfx.wrong_mob_vocal": {
+    "sounds": [
+      "stillhere:sfx/wrong_mob_vocal"
+    ],
+    "subtitle": "subtitles.stillhere.sfx.wrong_mob_vocal"
+  },
+  "sfx.corrupted_animal_screech": {
+    "sounds": [
+      {
+        "name": "stillhere:sfx/corrupted_animal_screech",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.stillhere.sfx.corrupted_animal_screech"
+  },
+  "sfx.breaker_pop": {
+    "sounds": [
+      {
+        "name": "stillhere:sfx/breaker_pop",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.stillhere.sfx.breaker_pop"
   }
 }
