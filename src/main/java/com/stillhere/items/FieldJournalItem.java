@@ -181,6 +181,7 @@ public class FieldJournalItem extends Item {
             case "endless_basement" -> "The Endless Basement (black water sump)";
             case "attic" -> "The Attic Between Walls (steps overhead)";
             case "static_clearing" -> "The Static Clearing (five figures in the ash)";
+            case "the_below" -> "The Below (iron-barred cistern beneath the flooded well)";
             case "treehouse" -> "The Half-Built Treehouse (golden afternoon)";
             case "last_campfire" -> "The Last Campfire (three embers left)";
             case "unpacked_bedroom" -> "The Unpacked Bedroom (moving day sunbeams)";

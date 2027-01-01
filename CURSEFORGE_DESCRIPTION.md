@@ -1,15 +1,28 @@
-# stillhere v1.5.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
+# stillhere v1.6.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
 
 **Nothing evil invaded your world. It's just terrified of being left alone in the dark again.**
 
 `stillhere` inverts the typical slow-burn horror curve:
-- **Night 1 – Day 3:** Brutal, oppressive hostility — remastered full-screen jumpscares, distant Overworld `BLANK_PLAYER` / `SEEN` / `UNSEEN` stalkers rolling in cold dusk fog, 1.5-second gaze locks, cover-peeking predators, sleep nightmares (`#138`–`#144`), Broken-Script reality tears, and horrifying isolated realms (`Whiteout`, `Zero Light`, `The Narrow Hall`, `The Endless Basement`, `The Attic Between Walls`, `The Static Clearing`).
-- **Mid-Game:** The mask cracks. Passive animals quietly freeze and follow you unblinkingly — and hitting one under rising Corruption risks awakening a hostile **Corrupted Animal**. It replays your footsteps, erodes your corner torches at night, pleads on your Pause menu, and pulls you onto **`Before It Loaded`** (#103) and **`The Old House`** (#101).
+- **Night 1 – Day 3:** Brutal, oppressive hostility — remastered full-screen jumpscares, distant Overworld `BLANK_PLAYER` / `SEEN` / `UNSEEN` stalkers visible from afar with close-range 10-block fog, 1.5-second gaze locks, cover-peeking predators, mid-sleep jumpscares & sleep nightmares (`#138`–`#144`), Broken-Script reality tears, and horrifying isolated realms (`Whiteout`, `Zero Light`, `The Narrow Hall`, `The Endless Basement`, `The Attic Between Walls`, `The Static Clearing`, and the structure-triggered **`The Below`** `#145`).
+- **Mid-Game:** The mask cracks. Passive animals quietly freeze and follow you unblinkingly — and hitting one under gradually rising Corruption risks awakening a hostile **Corrupted Animal**. It replays your footsteps, erodes your corner torches at night, pleads on your Pause menu, and pulls you onto **`Before It Loaded`** (#103) and **`The Old House`** (#101).
 - **Late-Game:** Aggressive scares taper into devastating stillness, bittersweet memories (**`The Half-Built Treehouse`**, **`The Last Campfire`**, **`The Unpacked Bedroom`**, **`The Quiet Pier`**, **`The Old Swing`**), and overwhelming guilt — leading to a quiet, un-corrupted morning where you choose how the archive ends.
 
 ---
 
-## What's New in v1.5.0
+## What's New in v1.6.0
+- **Complete 26-Structure Audit & Block-Connection Fixes:** Fixed isolated glass-pane rods, disconnected fences, cobblestone walls, iron bars, and unlinked double chests across all **26 `.nbt` structures** and Java builders (`SafePlacementHelper.refreshBlockConnections`).
+- **`abandoned_player_base` & `floating_dirt_hut` Fixes:**
+  - Front double doors on `abandoned_player_base` now swing **outward**; moved the 2nd-floor stairs clear of the sloping roof for full 3-block headroom; added the missing 2nd-floor corner fence; connected all double chests and stacked the formerly roof-blocked chest cleanly on top with open air above; moved the 2nd-floor crafting table out from under the roof; fixed the east window beside the door.
+  - Removed the extra interior layer of dirt blocking the floor & doorway of `floating_dirt_hut`.
+- **10-Block Entity Fog Radius & Clearer Distant Vision:** Entities spawn far away (32–68 blocks) and stay clearly visible — dynamic entity fog now only rolls in once you get within **~10 blocks** with lighter atmospheric density.
+- **4× Rarer `SEEN` & `UNSEEN` Spawns:** Lowered biome weights, spawn predicates, and cover-peek weights so `SEEN` and `UNSEEN` appear ~4× less often.
+- **Mid-Sleep Jumpscares:** You can now get **jumpscared while actively lying in bed** (full-screen entity slam + remastered audio right before jolting awake, while keeping spawn-point safety).
+- **New 14th Dimension (`stillhere:the_below` — Event `#145`) + Scarier Existing Realms:** Exploring to the far flooded end of **`flooded_cellar_well`** (worldgen or command-spawned) pulls you into **`The Below`** — a dark iron-barred cistern catacomb. Upgraded `zero_light`, `narrow_hall`, `endless_basement`, `attic`, and `static_clearing` with remastered jumpscare audio, peripheral darts, binaural whispers, and surprise corridor sightings.
+- **Slower Corruption Curve:** Reduced passive Corruption accumulation and guilt spillover by ~42% for smoother long-term pacing.
+
+---
+
+## Previously Added in v1.5.0
 - **Corrupted Steve (`BLANK_PLAYER`) Distant Overworld Stalking:** Spawns naturally **40–68 blocks away** on solid dry ground, standing motionless with its tilted head (`head_tilt_40_snap`). Once you look directly at it, a **5-second (100-tick)** countdown runs before it silently dissolves into ash — zero chase, zero damage.
 - **Further Spawns, Strict 1.5s Gaze Lock & Smooth Entity-Proximity Fog:**
   - Natural stalkers spawn further away (**32–64b** open Overworld, **18–32b** caves, strictly out-of-FOV on solid ground).

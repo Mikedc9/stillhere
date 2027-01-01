@@ -226,7 +226,7 @@ public class StillHereSavedData extends SavedData {
             memoryBuffer.recordGuiltAction(reason);
         }
         if (delta > 0 && !corruptionPausedByWitness && phase < 5) {
-            setCorruption(this.corruption + delta * 0.22);
+            setCorruption(this.corruption + delta * 0.12);
         }
     }
     public void addCling(double delta) { setCling(this.cling + delta); }

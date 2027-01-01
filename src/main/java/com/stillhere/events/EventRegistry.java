@@ -1550,6 +1550,8 @@ public final class EventRegistry {
                 SleepHorrorController.triggerEvent(p, 143, null));
         reg(144, "The False Dawn", EventPool.G_ACUTE_SNAP, 1, 4, true, 5400, (p, d) ->
                 SleepHorrorController.triggerEvent(p, 144, null));
+        reg(145, "The Below (Cistern Pull)", EventPool.G_ACUTE_SNAP, 1, 4, true, 7200, (p, d) ->
+                DimensionEventController.enterTheBelow(p));
     }
 
     private EventRegistry() {

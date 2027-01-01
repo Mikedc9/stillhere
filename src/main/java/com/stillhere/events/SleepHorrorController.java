@@ -115,15 +115,16 @@ public final class SleepHorrorController {
         long cdUntil = SLEEP_COOLDOWN_UNTIL.getOrDefault(player.getUUID(), 0L);
         if (now < cdUntil) return;
 
-        // Early vs late pacing: ~22% in Phase 0, ~38% in Phases 1-3, ~28% in Phase 4
+        // Early vs late pacing: ~28% in Phase 0, ~44% in Phases 1-3, ~34% in Phase 4
         double chance = switch (data.getPhase()) {
-            case 0 -> 0.22;
-            case 1, 2, 3 -> 0.38;
-            default -> 0.28;
+            case 0 -> 0.28;
+            case 1, 2, 3 -> 0.44;
+            default -> 0.34;
         };
         if (RNG.nextDouble() >= chance) return;
 
-        int chosenId = 138 + RNG.nextInt(7); // 138..144
+        // v1.6.0: Weight mid-sleep jumpscare (#139 Standing Over The Bed / direct bed jumpscare) nicely so players can get jumpscared while sleeping!
+        int chosenId = RNG.nextInt(4) == 0 ? 139 : (138 + RNG.nextInt(7)); // 138..144
         BlockPos bedPos = event.getPos().immutable();
         SLEEP_COOLDOWN_UNTIL.put(player.getUUID(), now + ORGANIC_COOLDOWN_TICKS);
 
@@ -297,15 +298,21 @@ public final class SleepHorrorController {
     }
 
     // =========================================================================
-    // #139 — STANDING OVER THE BED
+    // #139 — STANDING OVER THE BED (v1.6.0: Direct Mid-Sleep Jumpscare WHILE Lying in Bed!)
     // =========================================================================
     private static void startStandingOverBed(ServerLevel level, ServerPlayer player, StillHereSavedData data, BlockPos bedPos) {
-        if (player.isSleeping()) player.stopSleepInBed(true, true);
-
-        // Lock camera looking straight up at ceiling for ~1.4s
+        // Trigger the full-screen jumpscare + shriek RIGHT WHILE the player is still lying in bed (mid-sleep!),
+        // then jolt them out of bed staring straight up at the leaning silhouette!
+        String[] scareEntities = {"unseen", "seen", "blank_player", "null_chunk"};
+        String chosenFace = scareEntities[RNG.nextInt(scareEntities.length)];
+        StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", chosenFace, 18);
+        SoundDirector.playJumpscareSignature(player, chosenFace);
+        StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", chosenFace, 10);
         StillHereNetworking.sendClientUi(player, "CAMERA_LOOK_UP", "", 28);
-        StillHereNetworking.syncStateWithTransient(player, data, 26, 1, 0.45f, 24, false, 0, 0, 0, false);
-        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 36, 0, false, false));
+        StillHereNetworking.syncStateWithTransient(player, data, 26, 2, 0.95f, 24, false, 0, 0, 0, false);
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 44, 0, false, false));
+
+        if (player.isSleeping()) player.stopSleepInBed(true, true);
 
         UUID spawnedId = null;
         if (SafePlacementHelper.enforceEntityCap(level, player)) {
@@ -316,21 +323,20 @@ public final class SleepHorrorController {
                 float yaw = (float) (Math.atan2(toPlayer.z, toPlayer.x) * (180.0 / Math.PI)) - 90.0F;
                 watcher.moveTo(footSpot.getX() + 0.5, footSpot.getY(), footSpot.getZ() + 0.5, yaw, 45.0F);
                 watcher.setAnimState(OutlineEntity.STATE_HEAD_TILT);
-                watcher.setLifetimeTicks(32);
+                watcher.setLifetimeTicks(30);
                 level.addFreshEntity(watcher);
                 spawnedId = watcher.getUUID();
             }
         }
 
-        SoundDirector.playSfx(player, ModSounds.SFX_HEAVY_BREATH.get(), 0.95f, 0.70f);
-        StillHereNetworking.sendFakeSubtitle(player, "Something leans over the foot of the bed", 0, 1, 0, 55);
+        StillHereNetworking.sendFakeSubtitle(player, "Something snaps straight into your face over the bed", 0, 1, 0, 55);
 
         ACTIVE_TASKS.removeIf(t -> t.playerId.equals(player.getUUID()) && t.eventId == 139);
         ActiveSleepTask task = new ActiveSleepTask(player.getUUID(), 139, bedPos);
         task.entityUuid = spawnedId;
         ACTIVE_TASKS.add(task);
-        data.addJournalNote("Woke staring straight at the ceiling while a silhouette leaned over the bed.");
-        data.addTerror(15.0);
+        data.addJournalNote("Jolted awake mid-sleep by a face leaning directly over the bed.");
+        data.addTerror(18.0);
     }
 
     private static boolean tickStandingOverBed(ServerLevel level, ServerPlayer player, ActiveSleepTask t) {
@@ -569,9 +575,10 @@ public final class SleepHorrorController {
             overworld.setDayTime(nextDay);
         }
         player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 32, 0, false, false)); // ~1.5s darkness
-        SoundDirector.playSfx(player, ModSounds.SFX_STATIC_SNAP.get(), 1.25f, 0.92f);
+        StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "null_chunk", 16);
+        SoundDirector.playJumpscareSignature(player, "null_chunk");
         StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 8);
-        StillHereNetworking.sendViewport(player, "YOU JOLTED AWAKE IN YOUR OWN BED.", 0xE6ECF2, 0, 75, 1.5f);
+        StillHereNetworking.sendViewport(player, "YOU JOLTED AWAKE IN YOUR OWN BED.", 0xE6ECF2, 0, 75, 2.2f);
     }
 
     // =========================================================================
@@ -596,6 +603,12 @@ public final class SleepHorrorController {
             StillHereNetworking.sendViewport(player, "don't close your eyes yet", 0xE2D8E6, 0, 75, 1.6f);
             StillHereNetworking.sendFakeSubtitle(player, "Whisper (beside your pillow): don't close your eyes yet", -1, 0, 0, 65);
         } else if (t.ticks == 48) {
+            // Mid-sleep pillow jumpscare before jolting awake!
+            if (RNG.nextBoolean()) {
+                StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "blank_player", 15);
+                SoundDirector.playJumpscareSignature(player, "blank_player");
+                StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 8);
+            }
             if (player.isSleeping()) player.stopSleepInBed(true, true);
             rearrangeOneBedroomBlock(level, t.bedPos);
             return true;

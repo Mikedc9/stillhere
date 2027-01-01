@@ -58,7 +58,7 @@ public final class StillHereCommands {
     );
     private static final List<String> TELEPORT_NAMES = List.of(
             "whiteout", "old_house", "zero_light", "before_loaded",
-            "narrow_hall", "endless_basement", "attic", "static_clearing",
+            "narrow_hall", "endless_basement", "attic", "static_clearing", "the_below",
             "treehouse", "last_campfire", "unpacked_bedroom", "quiet_pier", "old_swing",
             "exit"
     );
@@ -89,9 +89,9 @@ public final class StillHereCommands {
                         default -> StillHereConfig.COMMON.allowLethalEvents.get() ? "ON" : "OFF (config)";
                     };
                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "[stillhere v1.5.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
+                            "[stillhere v1.6.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
                             "Meters -> Terror: %.1f | Ache: %.1f | Guilt: %.1f | Cling: %.1f | Corruption: %.1f%%%n" +
-                            "Events fired: %d/144 | Structures: %d/26 | Realms: %d/13 | Empathy: %d%n" +
+                            "Events fired: %d/145 | Structures: %d/26 | Realms: %d/14 | Empathy: %d%n" +
                             "Lethality: %s | InvMode: %s | Post-Death Mercy remaining: %ds",
                             d.getPhase(), d.getCorruptionStage(), d.getClingBand().name(),
                             StillHereConfig.pace().name(), d.getClosureMode().name(),
@@ -188,15 +188,15 @@ public final class StillHereCommands {
                                     return 1;
                                 })))
 
-                // /stillhere event <1-144> & /stillhere force <1-144>
+                // /stillhere event <1-145> & /stillhere force <1-145>
                 .then(Commands.literal("event")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 144))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 145))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
                 .then(Commands.literal("force")
-                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 144))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1, 145))
                                 .executes(ctx -> runEvent(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "id")))))
 
-                // /stillhere teleport <all 13 realms | exit>
+                // /stillhere teleport <all 14 realms | exit>
                 .then(Commands.literal("teleport")
                         .then(Commands.argument("dest", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(TELEPORT_NAMES, b))
@@ -212,6 +212,7 @@ public final class StillHereCommands {
                                         case "endless_basement" -> DimensionEventController.enterEndlessBasement(player);
                                         case "attic" -> DimensionEventController.enterAttic(player);
                                         case "static_clearing" -> DimensionEventController.enterStaticClearing(player);
+                                        case "the_below" -> DimensionEventController.enterTheBelow(player);
                                         case "treehouse" -> DimensionEventController.enterTreehouse(player);
                                         case "last_campfire" -> DimensionEventController.enterLastCampfire(player);
                                         case "unpacked_bedroom" -> DimensionEventController.enterUnpackedBedroom(player);
@@ -262,7 +263,7 @@ public final class StillHereCommands {
                         .then(Commands.literal("status").executes(ctx -> {
                             StillHereSavedData d = StillHereSavedData.get(ctx.getSource().getServer());
                             ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                                    "[stillhere] Journal -> Structures: %d/26 | Realms: %d/13 | Notes: %d | Empathy: %d",
+                                    "[stillhere] Journal -> Structures: %d/26 | Realms: %d/14 | Notes: %d | Empathy: %d",
                                     d.getDiscoveredStructures().size(), d.getVisitedRealms().size(),
                                     d.getJournalNotes().size(), d.getEmpathyCount())), false);
                             return 1;
@@ -376,10 +377,10 @@ public final class StillHereCommands {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             int nearby = player.serverLevel().getEntitiesOfClass(
                                     com.stillhere.entities.AbstractStillHereEntity.class,
-                                    player.getBoundingBox().inflate(75.0)).size();
+                                    player.getBoundingBox().inflate(10.0)).size();
                             StillHereNetworking.sendClientUi(player, "FOG_STATUS", "", 0);
                             ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                                    "[stillhere] Dynamic Entity Fog enabled: %s | Active horror entities within 75b: %d",
+                                    "[stillhere] Dynamic Entity Fog enabled: %s | Active horror entities within 10b: %d",
                                     StillHereConfig.COMMON.enableDynamicEntityFog.get(), nearby)), false);
                             return 1;
                         }))

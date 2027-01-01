@@ -60,6 +60,7 @@ public final class ExtendedRealmsController {
     public static final ResourceKey<Level> ENDLESS_BASEMENT_DIM = key("endless_basement");
     public static final ResourceKey<Level> ATTIC_DIM = key("attic");
     public static final ResourceKey<Level> STATIC_CLEARING_DIM = key("static_clearing");
+    public static final ResourceKey<Level> THE_BELOW_DIM = key("the_below");
 
     public static final ResourceKey<Level> TREEHOUSE_DIM = key("treehouse");
     public static final ResourceKey<Level> LAST_CAMPFIRE_DIM = key("last_campfire");
@@ -430,6 +431,7 @@ public final class ExtendedRealmsController {
         // Unfinished guardrail (north/east fenced, west open railing overlooking clearing!)
         for (int x = -2; x <= 2; x++) dim.setBlock(new BlockPos(x, y0 + 7, 2), Blocks.OAK_FENCE.defaultBlockState(), 3);
         for (int z = -2; z <= 2; z++) dim.setBlock(new BlockPos(2, y0 + 7, z), Blocks.OAK_FENCE.defaultBlockState(), 3);
+        SafePlacementHelper.refreshBlockConnections(dim, new BlockPos(-3, y0 + 7, -3), new BlockPos(3, y0 + 8, 3));
         // Two oak stair stools, hanging lantern, wooden bowl, 4 wheat seeds, sign
         dim.setBlock(new BlockPos(-1, y0 + 7, 1), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
         dim.setBlock(new BlockPos(1, y0 + 7, 1), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), 3);
@@ -684,6 +686,7 @@ public final class ExtendedRealmsController {
             case "endless_basement" -> tickEndlessBasement(level, player, data, s);
             case "attic" -> tickAttic(level, player, data, s);
             case "static_clearing" -> tickStaticClearing(level, player, data, s);
+            case "the_below" -> tickTheBelow(level, player, data, s);
             case "treehouse" -> tickTreehouse(level, player, data, s);
             case "last_campfire" -> tickLastCampfire(level, player, data, s);
             case "unpacked_bedroom" -> tickUnpackedBedroom(level, player, data, s);
@@ -706,9 +709,9 @@ public final class ExtendedRealmsController {
                     nc.setLifetimeTicks(28);
                     level.addFreshEntity(nc);
                 }
-                SoundDirector.playSfx(p, ModSounds.SFX_LAMP_POP.get(), 1.3f, 0.8f);
-                SoundDirector.playSfx(p, ModSounds.SFX_GLASS_SHATTER_SCARE.get(), 1.3f, 0.9f);
-                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
+                SoundDirector.playJumpscareSignature(p, "null_chunk");
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 20);
+                StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "null_chunk", 10);
                 StillHereNetworking.syncStateWithTransient(p, d, 24, 2, 1.0f, 24, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "IT WAS RIGHT BEHIND YOU.", 0xFF2222, 0, 50, 7.0f);
             } else if (s.jumpscareCountdown >= 28) {
@@ -718,17 +721,39 @@ public final class ExtendedRealmsController {
         }
 
         if (s.ticks == 140) StillHereNetworking.sendViewport(p, "IT'S IN THE WALLS", 0xFFDCDC, 1, 65, 2.8f);
+        if (s.ticks == 320) {
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_BEHIND_EXHALE.get(), 1.15f, 0.78f, -1.2, 1.0);
+            StillHereNetworking.sendClientUi(p, "PERIPHERAL_DART", "left", 16);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 6);
+        }
         if (s.ticks == 520) StillHereNetworking.sendViewport(p, "DON'T CHECK BEHIND YOU", 0xFFFFFF, 0, 70, 3.6f);
+        if (s.ticks == 760) {
+            // Sudden mid-hallway UNSEEN flash ahead down the corridor!
+            var u = ModEntities.UNSEEN.get().create(level);
+            if (u != null) {
+                u.moveTo(0.8, 1.0, Math.min(72.0, p.getZ() + 14.0), 180.0F, 0.0F);
+                u.setLifetimeTicks(26);
+                level.addFreshEntity(u);
+            }
+            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.25f, 0.75f);
+            StillHereNetworking.sendClientUi(p, "PERIPHERAL_DART", "right", 16);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 7);
+        }
         if (s.ticks == 1040) StillHereNetworking.sendViewport(p, "THE HALLWAY IS GETTING SHORTER.", 0xFFBBBB, 0, 70, 4.0f);
+        if (s.ticks == 1280) {
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_SPRINT_STEPS.get(), 1.2f, 0.85f, 1.0, 1.4);
+            StillHereNetworking.sendClientUi(p, "EDGE_HANDS", "", 110);
+        }
         if (s.ticks == 1500) StillHereNetworking.sendViewport(p, "SOMETHING IS BREATHING AT THE DOOR.", 0xFF6666, 0, 70, 4.5f);
 
         // Pop ceiling lamps slowly behind heels over ~85s (every 135 ticks) with wet dragging steps + fuse snaps
         if (s.ticks >= 100 && (s.ticks - 100) % 135 == 0 && s.poppedCount < s.lamps.size()) {
             BlockPos lp = s.lamps.get(s.poppedCount++);
             level.setBlock(lp, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
-            SoundDirector.playSfx(p, ModSounds.SFX_LAMP_POP.get(), 1.1f, 0.85f);
-            SoundDirector.playSfx(p, ModSounds.SFX_FUSE_POP.get(), 0.9f, 0.8f);
-            SoundDirector.playSfx(p, ModSounds.SFX_SPRINT_STEPS.get(), 0.95f, 0.72f);
+            SoundDirector.playSfx(p, ModSounds.SFX_LAMP_POP.get(), 1.25f, 0.82f);
+            SoundDirector.playSfx(p, ModSounds.SFX_FUSE_POP.get(), 1.0f, 0.78f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_SPRINT_STEPS.get(), 1.05f, 0.72f, (s.poppedCount % 2 == 0) ? -1.1 : 1.1, 1.6);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 5);
             StillHereNetworking.sendFakeSubtitle(p, "Wet dragging footsteps behind your heels", 0, 0, -1, 45);
         }
 
@@ -754,9 +779,9 @@ public final class ExtendedRealmsController {
                     level.addFreshEntity(bp);
                 }
                 level.sendParticles(ParticleTypes.SQUID_INK, p.getX(), p.getY() + 0.8, p.getZ(), 28, 1.2, 0.8, 1.2, 0.05);
-                SoundDirector.playSfx(p, ModSounds.SFX_WATER_ERUPT.get(), 1.35f, 0.85f);
-                SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.75f);
-                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 18);
+                SoundDirector.playJumpscareSignature(p, "blank_player");
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 20);
+                StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "blank_player", 10);
                 StillHereNetworking.syncStateWithTransient(p, d, 26, 2, 1.0f, 26, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "IT PULLED YOU UNDER.", 0xFFFFFF, 0, 50, 7.0f);
             } else if (s.jumpscareCountdown >= 68) {
@@ -771,17 +796,31 @@ public final class ExtendedRealmsController {
             double ang = s.ticks * 0.14;
             BlockPos splash = BlockPos.containing(p.getX() + Math.cos(ang) * radius, p.getY(), p.getZ() + Math.sin(ang) * radius);
             level.sendParticles(ParticleTypes.SPLASH, splash.getX() + 0.5, splash.getY() + 0.6, splash.getZ() + 0.5, 14, 0.4, 0.3, 0.4, 0.04);
-            SoundDirector.playSfxAt(p, splash, ModSounds.SFX_VOID_SLOSH.get(), 1.15f, 0.9f);
-            SoundDirector.playSfxAt(p, splash, ModSounds.SFX_SPRINT_STEPS.get(), 1.0f, 0.88f);
+            SoundDirector.playSfxAt(p, splash, ModSounds.SFX_VOID_SLOSH.get(), 1.2f, 0.88f);
+            SoundDirector.playSfxAt(p, splash, ModSounds.SFX_SPRINT_STEPS.get(), 1.1f, 0.86f);
             StillHereNetworking.sendFakeSubtitle(p, "Fast splashing circles closer", Math.cos(ang), 0, Math.sin(ang), 40);
         }
         if (s.ticks == 220) {
-            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_BREATH.get(), 1.0f, 0.72f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_HEAVY_BREATH.get(), 1.15f, 0.70f, -1.1, 1.0);
             StillHereNetworking.sendViewport(p, "STOP MOVING", 0xFFBBBB, 0, 70, 4.0f);
+        } else if (s.ticks == 540 || s.ticks == 1100) {
+            // Sudden half-submerged silhouette rising across the sump + peripheral shadow dart!
+            BlankPlayerEntity ghost = ModEntities.BLANK_PLAYER.get().create(level);
+            if (ghost != null) {
+                Vec3 ahead = p.position().add(p.getLookAngle().multiply(1, 0, 1).normalize().scale(8.5));
+                ghost.moveTo(ahead.x, 0.7, ahead.z, p.getYRot() + 180.0F, 0.0F);
+                ghost.setWhiteoutChaser(false);
+                ghost.setLifetimeTicks(24);
+                level.addFreshEntity(ghost);
+            }
+            SoundDirector.playSfx(p, ModSounds.SFX_WATER_ERUPT.get(), 1.2f, 0.78f);
+            StillHereNetworking.sendClientUi(p, "PERIPHERAL_DART", s.ticks == 540 ? "left" : "right", 16);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 8);
         } else if (s.ticks == 760) {
             StillHereNetworking.sendViewport(p, "THE RIPPLES ARE GETTING CLOSER.", 0xDDE8F0, 0, 75, 3.5f);
         } else if (s.ticks == 1340) {
-            SoundDirector.playSfx(p, ModSounds.SFX_VOID_SLOSH.get(), 1.1f, 0.65f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_BEHIND_EXHALE.get(), 1.2f, 0.68f, 1.1, 1.0);
+            StillHereNetworking.sendClientUi(p, "EDGE_HANDS", "", 110);
             StillHereNetworking.sendViewport(p, "DON'T LOOK DOWN AT THE WATER.", 0xFF8888, 0, 75, 4.5f);
         }
         if (s.ticks >= 240 && s.ticks % 240 == 0 && s.poppedCount < s.lamps.size()) {
@@ -812,9 +851,9 @@ public final class ExtendedRealmsController {
                     nc.setLifetimeTicks(28);
                     level.addFreshEntity(nc);
                 }
-                SoundDirector.playSfx(p, ModSounds.SFX_CEILING_SPLINTER.get(), 1.35f, 0.88f);
-                SoundDirector.playSfx(p, ModSounds.SFX_SNAP_BOOM.get(), 1.25f, 0.75f);
-                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 18);
+                SoundDirector.playJumpscareSignature(p, "null_chunk");
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "null_chunk", 20);
+                StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "null_chunk", 10);
                 StillHereNetworking.syncStateWithTransient(p, d, 24, 2, 1.0f, 24, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "IT CAME THROUGH THE RAFTERS.", 0xFF3333, 0, 50, 7.0f);
             } else if (s.jumpscareCountdown >= 28) {
@@ -826,15 +865,23 @@ public final class ExtendedRealmsController {
         // Heavy slow thump... drag... thump... directly above head with falling dust (~90s overhead pacing crawl!)
         if (s.ticks % 52 == 0) {
             level.sendParticles(ParticleTypes.WHITE_ASH, p.getX(), p.getY() + 1.45, p.getZ(), 14, 0.6, 0.05, 0.6, 0.01);
-            SoundDirector.playSfx(p, ModSounds.SFX_WOOD_KNOCK.get(), 1.15f, 0.60f);
+            SoundDirector.playSfx(p, ModSounds.SFX_WOOD_KNOCK.get(), 1.25f, 0.58f);
             StillHereNetworking.sendFakeSubtitle(p, "Walking (above your head)", 0, 1, 0, 42);
         }
         if (s.ticks == 220) {
             StillHereNetworking.sendViewport(p, "KEEP CRAWLING TOWARD THE LIGHT.", 0xFFE8C8, 3, 75, 2.0f);
+        } else if (s.ticks == 480 || s.ticks == 980) {
+            // Rapid scuttling behind heels + beam crack + dark silhouette flashing ahead in the rafters!
+            SoundDirector.playSfx(p, ModSounds.SFX_CEILING_SPLINTER.get(), 1.2f, 0.72f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_SPRINT_STEPS.get(), 1.15f, 0.92f, s.ticks == 480 ? -1.0 : 1.0, 1.2);
+            StillHereNetworking.sendClientUi(p, "PERIPHERAL_DART", s.ticks == 480 ? "right" : "left", 16);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 8);
         } else if (s.ticks == 720) {
             StillHereNetworking.sendViewport(p, "IT'S MATCHING YOUR PACE ABOVE YOU.", 0xFFD8D0, 0, 75, 3.2f);
         } else if (s.ticks == 1320) {
-            SoundDirector.playSfx(p, ModSounds.SFX_CEILING_SPLINTER.get(), 0.75f, 0.75f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_BEHIND_EXHALE.get(), 1.2f, 0.70f, 0.0, 1.0);
+            SoundDirector.playSfx(p, ModSounds.SFX_CEILING_SPLINTER.get(), 1.15f, 0.72f);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 8);
             StillHereNetworking.sendViewport(p, "THE BOARDS ARE CRACKING.", 0xFF9988, 0, 75, 4.2f);
         }
         if ((p.getZ() >= 43.0 && s.ticks >= 400) || s.ticks >= 1800) {
@@ -861,10 +908,9 @@ public final class ExtendedRealmsController {
                         level.addFreshEntity(bp);
                     }
                 }
-                SoundDirector.playSfx(p, ModSounds.SFX_STATIC_SNAP.get(), 1.35f, 0.85f);
-                SoundDirector.playSfx(p, ModSounds.SFX_GLITCH_STATIC.get(), 1.3f, 0.72f);
-                SoundDirector.playSfx(p, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.7f);
-                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 20);
+                SoundDirector.playJumpscareSignature(p, "blank_player");
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "blank_player", 22);
+                StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "blank_player", 10);
                 StillHereNetworking.syncStateWithTransient(p, d, 28, 3, 1.0f, 28, false, 0, 0, 0, false);
                 StillHereNetworking.sendViewport(p, "ALL FIVE WERE RIGHT BEHIND YOU.", 0xFF2222, 0, 55, 7.5f);
             } else if (s.jumpscareCountdown >= 32) {
@@ -876,8 +922,15 @@ public final class ExtendedRealmsController {
         // Rhythmic 0.3s static-blink rotation rounds every 9 seconds (180 ticks) -> 10 tense rounds (~95 seconds!)
         if (s.ticks >= 120 && (s.ticks - 120) % 180 == 0) {
             s.stage++;
-            SoundDirector.playSfx(p, ModSounds.SFX_STATIC_SNAP.get(), 1.15f, 1.0f);
+            SoundDirector.playSfx(p, ModSounds.SFX_STATIC_SNAP.get(), 1.3f, 0.96f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_BEHIND_EXHALE.get(), 1.0f, 0.76f, (s.stage % 2 == 0) ? -1.3 : 1.3, 1.2);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 6);
             StillHereNetworking.syncStateWithTransient(p, d, 6, 2, 1.0f, 7, false, 0, 0, 0, false);
+            if (s.stage == 4) {
+                // Mid-clearing shock jumpscare flash right as all 5 close in!
+                SoundDirector.playJumpscareSignature(p, "unseen");
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "unseen", 13);
+            }
 
             // Rounds 1-5: all 5 turn 36° closer toward center & creep slightly inward; Rounds 6-9: vanish one by one!
             if (s.stage >= 6 && !s.figures.isEmpty()) {
@@ -909,6 +962,198 @@ public final class ExtendedRealmsController {
                 s.jumpscareArmed = true;
                 s.jumpscareCountdown = 0;
             }
+        }
+    }
+
+    // =========================================================================
+    // #145 — THE BELOW (v1.6.0 14th Dimension — Structure-Triggered Flooded Cistern Catacomb!)
+    // Entered naturally by descending into the far flooded tunnel of `flooded_cellar_well`
+    // or via /stillhere teleport the_below / /stillhere force 145.
+    // =========================================================================
+    public static boolean enterTheBelow(ServerPlayer player) {
+        ServerLevel dim = player.server.getLevel(THE_BELOW_DIM);
+        if (dim == null) return false;
+        StillHereSavedData data = StillHereSavedData.get(player.server);
+
+        SoundDirector.playSfx(player, ModSounds.SFX_VOID_SLOSH.get(), 1.35f, 0.65f);
+        SoundDirector.playSfx(player, ModSounds.SFX_SUB_DROP.get(), 1.3f, 0.72f);
+        StillHereNetworking.syncStateWithTransient(player, data, 12, 2, 0.95f, 14, false, 0, 0, 0, false);
+
+        int y0 = 1;
+        RealmSession s = new RealmSession("the_below");
+        clearAreaEntities(dim, new AABB(-14, -2, -6, 14, 14, 72));
+
+        // 64-block flooded subterranean deepslate cistern corridor flanked by iron-bar cells!
+        for (int z = -1; z <= 64; z++) {
+            for (int x = -5; x <= 5; x++) {
+                for (int y = y0 - 1; y <= y0 + 4; y++) {
+                    boolean outerWall = Math.abs(x) == 5 || y == y0 - 1 || y == y0 + 4 || z == -1 || z == 64;
+                    if (outerWall) {
+                        BlockState st = (y == y0 - 1)
+                                ? ((x == 0 || (x + z) % 7 == 0) ? ModBlocks.BLEEDING_COBBLE.get().defaultBlockState() : Blocks.DEEPSLATE_TILES.defaultBlockState())
+                                : ((y == y0 + 4) ? Blocks.DEEPSLATE_BRICKS.defaultBlockState() : Blocks.MOSSY_STONE_BRICKS.defaultBlockState());
+                        dim.setBlock(new BlockPos(x, y, z), st, 3);
+                    } else {
+                        dim.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+            if (z >= 0 && z <= 63) {
+                // Central black-water trench (x=0) flanked by narrow mossy-cobble walkways (x=-1, x=1)
+                dim.setBlock(new BlockPos(0, y0, z), ModBlocks.VOID_LIQUID.get().defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(-1, y0, z), Blocks.MOSSY_COBBLESTONE.defaultBlockState(), 3);
+                dim.setBlock(new BlockPos(1, y0, z), Blocks.MOSSY_COBBLESTONE.defaultBlockState(), 3);
+
+                // Side iron-bar alcoves at x=-2 and x=2, divided into prison cells every 8 blocks
+                boolean divider = (z % 8 == 0);
+                for (int y = y0; y <= y0 + 3; y++) {
+                    if (divider) {
+                        dim.setBlock(new BlockPos(-4, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                        dim.setBlock(new BlockPos(-3, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                        dim.setBlock(new BlockPos(-2, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                        dim.setBlock(new BlockPos(2, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                        dim.setBlock(new BlockPos(3, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                        dim.setBlock(new BlockPos(4, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                    } else if (y <= y0 + 2) {
+                        dim.setBlock(new BlockPos(-2, y, z), Blocks.IRON_BARS.defaultBlockState(), 3);
+                        dim.setBlock(new BlockPos(2, y, z), Blocks.IRON_BARS.defaultBlockState(), 3);
+                    } else {
+                        dim.setBlock(new BlockPos(-2, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                        dim.setBlock(new BlockPos(2, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                    }
+                }
+                // Ceiling flicker lamps + subtle walkway soul lanterns for readable horror lighting
+                if (z >= 4 && z <= 60 && z % 8 == 4) {
+                    BlockPos lp = new BlockPos(0, y0 + 4, z);
+                    dim.setBlock(lp, ModBlocks.FLICKER_LAMP.get().defaultBlockState(), 3);
+                    s.lamps.add(lp);
+                    dim.setBlock(new BlockPos((z % 16 == 4) ? -1 : 1, y0 + 1, z),
+                            Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
+                }
+            }
+        }
+
+        // Connect all iron bars cleanly to their deepslate pillars!
+        SafePlacementHelper.refreshBlockConnections(dim, new BlockPos(-5, y0, -1), new BlockPos(5, y0 + 4, 64));
+
+        // Glowing exit door at the far end (z=63)
+        dim.setBlock(new BlockPos(0, y0, 62), Blocks.MOSSY_COBBLESTONE.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(0, y0 + 1, 63), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
+        dim.setBlock(new BlockPos(0, y0 + 2, 63), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        dim.setBlock(new BlockPos(0, y0 + 3, 62), Blocks.GLOWSTONE.defaultBlockState(), 3);
+
+        // Motionless silhouettes standing inside the iron-bar cells watching you pass!
+        int[][] watchers = {{-3, 12}, {3, 20}, {-3, 36}, {3, 44}};
+        for (int i = 0; i < watchers.length; i++) {
+            int wx = watchers[i][0];
+            int wz = watchers[i][1];
+            float faceYaw = wx < 0 ? -90.0F : 90.0F;
+            if (i % 2 == 0) {
+                var o = ModEntities.OUTLINE.get().create(dim);
+                if (o != null) {
+                    o.moveTo(wx + 0.5, y0, wz + 0.5, faceYaw, 0.0F);
+                    o.setLifetimeTicks(2200);
+                    dim.addFreshEntity(o);
+                    s.figures.add(o.getUUID());
+                }
+            } else {
+                BlankPlayerEntity bp = ModEntities.BLANK_PLAYER.get().create(dim);
+                if (bp != null) {
+                    bp.moveTo(wx + 0.5, y0, wz + 0.5, faceYaw, 0.0F);
+                    bp.setWhiteoutChaser(false);
+                    bp.setNoAi(true);
+                    dim.addFreshEntity(bp);
+                    s.figures.add(bp.getUUID());
+                }
+            }
+        }
+
+        ServerPlayer moved = warpTo(player, dim, 1.5, y0 + 1.0, 2.0, 0.0F, 0.0F, "the_below");
+        SESSIONS.put(moved.getUUID(), s);
+        SoundDirector.playTrack(moved, "black_water");
+        StillHereNetworking.sendViewport(moved, "YOU SHOULDN'T HAVE CLIMBED DOWN.", 0xFFD8D8, 0, 85, 3.2f);
+        StillHereNetworking.sendFakeSubtitle(moved, "Something watches from behind the iron bars", 0, 0, 1, 80);
+        data.addJournalNote("The flooded cellar well dropped straight into an endless iron-barred cistern below the world.");
+        StillHereNetworking.syncState(moved, data);
+        return true;
+    }
+
+    private static void tickTheBelow(ServerLevel level, ServerPlayer p, StillHereSavedData d, RealmSession s) {
+        if (s.jumpscareArmed) {
+            s.jumpscareCountdown++;
+            if (s.jumpscareCountdown == 8) {
+                SoundDirector.playJumpscareSignature(p, "seen");
+                StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "seen", 20);
+                StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "seen", 10);
+                StillHereNetworking.syncStateWithTransient(p, d, 26, 2, 1.0f, 26, false, 0, 0, 0, false);
+                StillHereNetworking.sendViewport(p, "THE CELLS ARE EMPTY NOW.", 0xFF2222, 0, 55, 7.5f);
+            } else if (s.jumpscareCountdown >= 28) {
+                finishJumpscareRealm(p, LethalityEngine.LEFT_IN_DARK, false, "THE CISTERN KEPT YOU DOWN BELOW.");
+            }
+            return;
+        }
+
+        // Reached the glowing exit door at z >= 60.5 -> climactic lunge flash & escape back to Overworld!
+        if (p.getZ() >= 60.5) {
+            SESSIONS.remove(p.getUUID());
+            SoundDirector.playJumpscareSignature(p, "unseen");
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "unseen", 14);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 8);
+            StillHereNetworking.sendViewport(p, "DON'T GO BACK DOWN THAT WELL.", 0xFFE6E6, 0, 95, 3.0f);
+            d.addTerror(16.0);
+            DimensionEventController.returnToOrigin(p, false);
+            return;
+        }
+
+        // Timed dread beats & mid-cistern scares!
+        if (s.ticks == 140) {
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_BEHIND_EXHALE.get(), 1.15f, 0.72f, -1.2, 1.1);
+            StillHereNetworking.sendViewport(p, "DON'T STOP BESIDE THE BARS.", 0xE6E0EA, 0, 75, 2.6f);
+        } else if (s.ticks == 340 || s.ticks == 780) {
+            // Sudden cell watcher disappears + peripheral shadow dart + iron clang
+            if (!s.figures.isEmpty()) {
+                UUID fid = s.figures.remove(0);
+                var ent = level.getEntity(fid);
+                if (ent != null) {
+                    level.sendParticles(ParticleTypes.ASH, ent.getX(), ent.getY() + 1.1, ent.getZ(), 18, 0.3, 0.7, 0.3, 0.02);
+                    ent.discard();
+                }
+            }
+            SoundDirector.playSfx(p, ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.25f, 0.72f);
+            StillHereNetworking.sendClientUi(p, "PERIPHERAL_DART", s.ticks == 340 ? "left" : "right", 16);
+            StillHereNetworking.sendClientUi(p, "CAMERA_PUNCH", "", 7);
+            StillHereNetworking.sendFakeSubtitle(p, "Iron bars rattle violently behind you", 0, 0, -1, 55);
+        } else if (s.ticks == 560) {
+            // Mid-cistern UNSEEN flash right down the walkway!
+            var u = ModEntities.UNSEEN.get().create(level);
+            if (u != null) {
+                u.moveTo(0.5, 2.0, Math.min(58.0, p.getZ() + 13.0), 180.0F, 0.0F);
+                u.setLifetimeTicks(26);
+                level.addFreshEntity(u);
+            }
+            SoundDirector.playJumpscareSignature(p, "unseen");
+            StillHereNetworking.sendClientUi(p, "ENTITY_JUMPSCARE", "unseen", 12);
+            StillHereNetworking.sendViewport(p, "ONE OF THE CELLS IS OPEN.", 0xFF8888, 0, 70, 4.2f);
+        } else if (s.ticks == 1040) {
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_SPRINT_STEPS.get(), 1.25f, 0.88f, 1.0, 1.3);
+            StillHereNetworking.sendClientUi(p, "EDGE_HANDS", "", 120);
+            StillHereNetworking.sendViewport(p, "RUN TO THE DOOR.", 0xFF4444, 0, 75, 5.0f);
+        }
+
+        // Pop ceiling flicker lamps behind player every 155 ticks
+        if (s.ticks >= 120 && (s.ticks - 120) % 155 == 0 && s.poppedCount < s.lamps.size()) {
+            BlockPos lp = s.lamps.get(s.poppedCount++);
+            level.setBlock(lp, Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+            SoundDirector.playSfx(p, ModSounds.SFX_LAMP_POP.get(), 1.25f, 0.78f);
+            SoundDirector.playBinauralBehind(p, ModSounds.SFX_VOID_SLOSH.get(), 1.1f, 0.80f, 0.0, 1.5);
+        }
+
+        if (s.ticks >= 1700) {
+            s.jumpscareArmed = true;
+            s.jumpscareCountdown = 0;
+            SoundDirector.triggerDeadAir(p, 16);
         }
     }
 

@@ -96,10 +96,12 @@ public class SeenEntity extends AbstractStillHereEntity {
 
         long tod = sl.getDayTime() % 24000L;
         boolean darkOrStorm = tod >= 11500L || !level.canSeeSky(pos) || sl.isRaining();
-        if (!darkOrStorm && rng.nextFloat() > 0.18f) return false;
+        if (!darkOrStorm && rng.nextFloat() > 0.08f) return false;
+        // v1.6.0: Combined with lowered biome modifier weight (14 -> 4), SEEN spawns ~4x less often overall
+        if (rng.nextFloat() > 0.85f) return false;
 
-        // Regional cap: at most 1 SEEN within 96 blocks
-        AABB area = new AABB(pos).inflate(96.0);
+        // Regional cap: at most 1 SEEN within 128 blocks
+        AABB area = new AABB(pos).inflate(128.0);
         return level.getEntitiesOfClass(SeenEntity.class, area).isEmpty();
     }
 

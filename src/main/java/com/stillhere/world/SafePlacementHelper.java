@@ -5,8 +5,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -344,6 +348,30 @@ public final class SafePlacementHelper {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Recomputes neighbor-dependent blockstate shapes (glass panes, iron bars, fences, walls, and double chests)
+     * across a bounding box so Java-placed structures and templates NEVER render isolated glass rods or disconnected fences.
+     */
+    public static void refreshBlockConnections(ServerLevel level, BlockPos min, BlockPos max) {
+        int minX = Math.min(min.getX(), max.getX());
+        int minY = Math.min(min.getY(), max.getY());
+        int minZ = Math.min(min.getZ(), max.getZ());
+        int maxX = Math.max(min.getX(), max.getX());
+        int maxY = Math.max(min.getY(), max.getY());
+        int maxZ = Math.max(min.getZ(), max.getZ());
+        for (BlockPos pos : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
+            if (!level.isLoaded(pos)) continue;
+            BlockState cur = level.getBlockState(pos);
+            Block blk = cur.getBlock();
+            if (blk instanceof CrossCollisionBlock || blk instanceof WallBlock || blk instanceof ChestBlock) {
+                BlockState updated = Block.updateFromNeighbourShapes(cur, level, pos);
+                if (updated != cur) {
+                    level.setBlock(pos, updated, 2 | 16);
+                }
+            }
+        }
     }
 
     private SafePlacementHelper() {

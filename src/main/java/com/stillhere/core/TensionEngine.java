@@ -159,34 +159,35 @@ public final class TensionEngine {
         }
 
         boolean corrPaused = data.isCorruptionPaused(gameTime);
+        // v1.6.0: Slower, steadier Corruption curve (~42% slower across all phases)
         switch (data.getPhase()) {
             case 0 -> {
                 data.addTerror(0.05);
                 data.addAche(0.015);
-                if (!corrPaused) data.addCorruption(0.012);
+                if (!corrPaused) data.addCorruption(0.007);
             }
             case 1 -> {
                 data.addTerror(0.06);
                 data.addAche(0.03);
                 data.addCling(0.025);
-                if (!corrPaused) data.addCorruption(0.025);
+                if (!corrPaused) data.addCorruption(0.014);
             }
             case 2 -> {
                 data.addTerror(-0.02);
                 data.addAche(0.055);
                 data.addCling(0.045);
-                if (!corrPaused) data.addCorruption(0.035);
+                if (!corrPaused) data.addCorruption(0.020);
             }
             case 3 -> {
                 data.addTerror(-0.06);
                 data.addAche(0.075);
                 data.addGuilt(0.02, null);
-                if (!corrPaused) data.addCorruption(0.04);
+                if (!corrPaused) data.addCorruption(0.023);
             }
             case 4 -> {
                 data.addTerror(-0.08);
                 data.addAche(0.09);
-                if (!corrPaused) data.addCorruption(0.035);
+                if (!corrPaused) data.addCorruption(0.020);
             }
         }
     }
@@ -251,7 +252,7 @@ public final class TensionEngine {
                 if (!pos.closerThan(anchor, 18.0)) {
                     data.addGuilt(3.0, "tore up something left for someone else");
                     data.addTerror(4.0);
-                    data.addCorruption(1.5);
+                    data.addCorruption(0.9);
                 }
             } else if (event.getState().is(BlockTags.PLANKS) && data.getPhase() >= 2) {
                 data.incrementBrokenStructures();

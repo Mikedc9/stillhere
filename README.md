@@ -1,4 +1,4 @@
-# stillhere (v1.5.0)
+# stillhere (v1.6.0)
 
 A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted emotional arc — beginning in oppressive, terrifying hostility before slowly collapsing into overwhelming guilt, nostalgia, and existential loneliness.
 
@@ -6,7 +6,30 @@ A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted 
 
 ---
 
-## What's New in v1.5.0 (Smarter Stalkers, 1.5s Gaze Lock, Entity Fog, Corrupted Animals, Sleep Events & Audio Overhaul)
+## What's New in v1.6.0 (Structure Overhaul, Close-Range Fog, Rarer Stalkers, Mid-Sleep Jumpscares, The Below Dimension & Scarier Realms)
+- **Complete 26-Structure Audit & Block-Connection Overhaul (0 Isolated Rods / 0 Build Mistakes):**
+  - **Connected Glass Panes, Fences, Walls, Iron Bars & Double Chests Everywhere:** Fixed all 26 `.nbt` templates AND added `SafePlacementHelper.refreshBlockConnections` across every Java structure & dimension builder (fixing isolated glass-pane rods in `one_wall_corner` and disconnected fences/walls across `abandoned_player_base`, `abandoned_minecart_line`, `broken_bridge_archive`, `one_street_town`, `the_unfinished_fence_farm`, `flooded_cellar_well`, `dock_00`, `old_server_spawn_platform`, `old_house`, and `treehouse`).
+  - **`abandoned_player_base` Interior & Door Overhaul:**
+    - Front double doors now swing cleanly **outward** (`facing=north` with matched hinges).
+    - Relocated the 2nd-floor staircase from `x=2` to `x=4` (clearing the old roof blocker & west-side glass-pane windows) for **3 full blocks of headroom** onto the loft.
+    - Added the **missing 2nd-floor corner fence block** at `(8, 5, 7)` and moved the east wall window off the oak door frame so every single glass pane connects solidly on both sides.
+    - Connected all 1st-floor and 2nd-floor **double chests** properly, stacked the formerly roof-blocked 2nd-floor double chest cleanly on top of the lower double chest with open air above (preserving all loot), and moved the 2nd-floor crafting table beside the chest stack with full headroom.
+  - **`floating_dirt_hut` Floor Fix:** Removed the extra interior layer of dirt blocking the floor & doorway in both `floating_dirt_hut.nbt` and Java placement.
+- **Clearer Distant Visibility & 10-Block Entity Fog Radius:**
+  - Horror entities continue spawning far away (**32–68 blocks**), while dynamic entity fog (`EntityFogController`) now **only rolls in once you get within ~10 blocks** (`DETECTION_RADIUS = 10.0`) with lighter atmospheric density (`10..58 blocks`), and late-stage Overworld fog is relaxed (`56..86 blocks`) so distant stalker silhouettes remain clearly visible from afar.
+- **4× Less Frequent `SEEN` & `UNSEEN` Spawns:**
+  - Reduced natural Overworld biome weights (`14 -> 4` and `12 -> 3`), regional spawn predicates (128-block cap), cover-peeking rolls, and player-base farm watcher weights so encounters with `SEEN` and `UNSEEN` feel ~4× rarer and genuinely shocking.
+- **Mid-Sleep Jumpscares:**
+  - You can now be **jumpscared directly while lying in bed** (full-screen `ENTITY_JUMPSCARE` + remastered shriek firing mid-sleep in `#139 Standing Over The Bed`, `#142 Dream-Flash Corridor`, and `#143 Someone Else In The Room`) before jolting awake with spawn-point preservation and clean cooldowns.
+- **New 14th Dimension (`stillhere:the_below`) — Triggered by `flooded_cellar_well` + Much Scarier Horror Dimensions:**
+  - Wading to the far terracotta end of the submerged stone tunnel beneath **`flooded_cellar_well`** (works for both naturally worldgen-generated AND command-spawned wells!) now pulls you into **`stillhere:the_below`** (**Event `#145`**) — an eerie flooded deepslate cistern lined with connected iron-bar cells, watching silhouettes, popping flicker lamps, peripheral shadow darts, and a climactic exit dash.
+  - Upgraded **`zero_light`**, **`narrow_hall`**, **`endless_basement`**, **`attic`**, and **`static_clearing`** with louder remastered jumpscare audio signatures, mid-realm `PERIPHERAL_DART` flashes, binaural rear-shoulder exhales/footsteps, `CAMERA_PUNCH` recoils, and surprise corridor sightings.
+- **Slower Corruption Progression:**
+  - Slowed passive Corruption rates across Phases 0–4 (~42% slower) and reduced guilt-to-corruption spillover (`0.22 -> 0.12`) for a more measured slow-burn descent.
+
+---
+
+## Previously Added in v1.5.0 (Smarter Stalkers, 1.5s Gaze Lock, Entity Fog, Corrupted Animals, Sleep Events & Audio Overhaul)
 - **Corrupted Steve (`BLANK_PLAYER`) Distant Overworld Stalking:**
   - Spawns naturally at **40–68 blocks away** on solid dry ground (tree edges, hilltops, open plains — strictly out-of-FOV, never in water or walls), standing completely motionless with its signature **head tilt (`head_tilt_40_snap`)**.
   - **Exact 5-Second Vanish Rule:** The moment you look directly at `BLANK_PLAYER` (server `ClipContext.Block.VISUAL` check), a **100-tick (5-second)** timer begins — it keeps staring silently with a brief subtle glitch twitch and faint hum (no chase, no damage), then vanishes cleanly in ash/smoke. Also despawns cleanly if ignored for ~18s or approached within 14 blocks.

@@ -122,6 +122,7 @@ public final class DimensionEventController {
     public static boolean enterUnpackedBedroom(ServerPlayer player) { return ExtendedRealmsController.enterUnpackedBedroom(player); }
     public static boolean enterQuietPier(ServerPlayer player) { return ExtendedRealmsController.enterQuietPier(player); }
     public static boolean enterOldSwing(ServerPlayer player) { return ExtendedRealmsController.enterOldSwing(player); }
+    public static boolean enterTheBelow(ServerPlayer player) { return ExtendedRealmsController.enterTheBelow(player); }
 
     public static boolean returnToOrigin(ServerPlayer player, boolean giveBetaGrassProof) {
         SESSIONS.remove(player.getUUID());
@@ -228,6 +229,7 @@ public final class DimensionEventController {
         for (int z = -9; z <= -3; z++) {
             dim.setBlock(new BlockPos(0, y0 - 1, z), Blocks.COBBLESTONE.defaultBlockState(), 3);
         }
+        SafePlacementHelper.refreshBlockConnections(dim, new BlockPos(-14, y0, -14), new BlockPos(14, y0 + 2, 14));
 
         // Nostalgic 9x5x9 oak & cobble house (x=-4..4, z=-3..5)
         for (int x = -4; x <= 4; x++) {
@@ -651,16 +653,22 @@ public final class DimensionEventController {
             return;
         }
 
-        // Dramatic text & slower lamp pop-out cadence across ~150s hunt duration
+        // Dramatic text, mid-corridor scares & lamp pop-out cadence across ~150s hunt duration
         if (s.ticks == 80) {
-            SoundDirector.playSfx(player, ModSounds.SFX_SPRINT_STEPS.get(), 0.8f, 0.85f);
+            SoundDirector.playBinauralBehind(player, ModSounds.SFX_SPRINT_STEPS.get(), 1.05f, 0.85f, -1.1, 1.5);
             StillHereNetworking.sendViewport(player, "HEAR THAT?", 0xFFDDDD, 0, 65, 2.2f);
+        } else if (s.ticks == 340 || s.ticks == 780) {
+            // Sudden peripheral shadow dart + behind-shoulder wet breath!
+            SoundDirector.playBinauralBehind(player, ModSounds.SFX_BEHIND_EXHALE.get(), 1.2f, 0.72f, s.ticks == 340 ? -1.2 : 1.2, 1.0);
+            StillHereNetworking.sendClientUi(player, "PERIPHERAL_DART", s.ticks == 340 ? "left" : "right", 16);
+            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 7);
         } else if (s.ticks == 420) {
             StillHereNetworking.sendViewport(player, "DON'T BLINK", 0xFFFFFF, 0, 65, 3.0f);
         } else if (s.ticks == 960) {
+            StillHereNetworking.sendClientUi(player, "EDGE_HANDS", "", 110);
             StillHereNetworking.sendViewport(player, "NO ONE CAN HEAR YOU DOWN HERE.", 0xFF6666, 0, 80, 3.8f);
         } else if (s.ticks == 1680) {
-            SoundDirector.playSfx(player, ModSounds.SFX_HEAVY_BREATH.get(), 0.95f, 0.78f);
+            SoundDirector.playBinauralBehind(player, ModSounds.SFX_HEAVY_BREATH.get(), 1.15f, 0.74f, 0.0, 1.1);
             StillHereNetworking.sendViewport(player, "THE DOOR IS FURTHER THAN YOU REMEMBERED.", 0xFF9999, 0, 80, 4.0f);
         }
 
@@ -669,7 +677,8 @@ public final class DimensionEventController {
             BlockPos lp = s.lamps.get(s.poppedLamps++);
             level.setBlock(lp.above(), Blocks.STONE_BRICKS.defaultBlockState(), 3);
             level.setBlock(lp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false), 3);
-            SoundDirector.playSfx(player, ModSounds.SFX_LIGHTBULB_POP.get(), 1.1f, 0.82f);
+            SoundDirector.playSfx(player, ModSounds.SFX_LIGHTBULB_POP.get(), 1.25f, 0.80f);
+            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 5);
         }
 
         // Stalking NULL_CHUNK hunt; catch or 150s (3000 ticks) timeout triggers jumpscare ambush
@@ -689,7 +698,9 @@ public final class DimensionEventController {
         }
 
         if (caught) {
-            StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "null_chunk", 18);
+            SoundDirector.playJumpscareSignature(player, "null_chunk");
+            StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "null_chunk", 20);
+            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "null_chunk", 10);
             boolean killed = LethalityEngine.resolveCatch(
                     player, LethalityEngine.LEFT_IN_DARK, false, false,
                     "SOMETHING DRAGGED YOU OUT OF THE DARK.");

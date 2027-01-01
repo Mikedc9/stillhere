@@ -348,6 +348,7 @@ public class StillHereClient {
                 case "endless_basement" -> { event.setNearPlaneDistance(6.5F); event.setFarPlaneDistance(26.0F); }
                 case "attic" -> { event.setNearPlaneDistance(6.5F); event.setFarPlaneDistance(26.0F); }
                 case "static_clearing" -> { event.setNearPlaneDistance(10.0F); event.setFarPlaneDistance(36.0F); }
+                case "the_below" -> { event.setNearPlaneDistance(7.5F); event.setFarPlaneDistance(32.0F); }
                 // 5 Nostalgic "Remembering the Past" Dimensions
                 case "treehouse" -> { event.setNearPlaneDistance(14.0F); event.setFarPlaneDistance(48.0F); }
                 case "last_campfire" -> { event.setNearPlaneDistance(11.0F); event.setFarPlaneDistance(40.0F); }
@@ -363,10 +364,11 @@ public class StillHereClient {
             event.setFarPlaneDistance(28.0F);
             event.setCanceled(true);
         } else if (EntityFogController.applyFogDensity(event)) {
-            // Smooth dynamic Overworld entity-proximity fog (never overrides stillhere:* dims / Whiteout)
+            // Smooth dynamic Overworld entity-proximity fog (only within ~10 blocks; never overrides stillhere:* dims)
         } else if (ClientHorrorState.corruptionStage >= 3 && ClientHorrorState.phase < 5) {
-            float far = ClientHorrorState.corruptionStage >= 4 ? 38.0F : 64.0F;
-            event.setNearPlaneDistance(8.0F);
+            // v1.6.0: Keep late-stage Overworld fog lighter so distant horror silhouettes remain clearly visible!
+            float far = ClientHorrorState.corruptionStage >= 4 ? 56.0F : 86.0F;
+            event.setNearPlaneDistance(14.0F);
             event.setFarPlaneDistance(far);
             event.setCanceled(true);
         }
@@ -387,6 +389,7 @@ public class StillHereClient {
                 case "endless_basement" -> { event.setRed(0.07F); event.setGreen(0.08F); event.setBlue(0.095F); }
                 case "attic" -> { event.setRed(0.13F); event.setGreen(0.11F); event.setBlue(0.10F); }
                 case "static_clearing" -> { event.setRed(0.26F); event.setGreen(0.21F); event.setBlue(0.22F); }
+                case "the_below" -> { event.setRed(0.06F); event.setGreen(0.08F); event.setBlue(0.11F); }
                 case "treehouse" -> { event.setRed(0.94F); event.setGreen(0.83F); event.setBlue(0.62F); }
                 case "last_campfire" -> { event.setRed(0.45F); event.setGreen(0.42F); event.setBlue(0.50F); }
                 case "unpacked_bedroom" -> { event.setRed(0.92F); event.setGreen(0.81F); event.setBlue(0.64F); }

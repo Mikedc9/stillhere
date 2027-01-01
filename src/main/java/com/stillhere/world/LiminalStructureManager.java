@@ -62,6 +62,10 @@ public final class LiminalStructureManager {
 
     private static final List<ActiveLiminalZone> ZONES = new ArrayList<>();
     private static final Map<UUID, Integer> STILL_TICKS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> WELL_TELEPORT_COOLDOWN = new ConcurrentHashMap<>();
+    private static final net.minecraft.resources.ResourceKey<net.minecraft.world.level.levelgen.structure.Structure> FLOODED_WELL_KEY =
+            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+                    ResourceLocation.fromNamespaceAndPath(StillHereMod.MOD_ID, "flooded_cellar_well"));
 
     public static boolean spawnStructure(ServerPlayer player, String id, BlockPos origin) {
         ServerLevel level = player.serverLevel();
@@ -401,6 +405,7 @@ public final class LiminalStructureManager {
         level.addFreshEntity(cart);
         WorldSignHelper.placeSign(level, o.offset(3, 1, len - 3), 8, "END OF LINE", "do not walk", "backwards", "");
         registerZone("abandoned_minecart_line", o, exit, 72);
+        SafePlacementHelper.refreshBlockConnections(level, o, o.offset(5, 5, len));
     }
 
     // 12. empty_classroom (Quiet Room — 6 rows of oak stair desks, green chalkboard, zero daylight windows, "attendance: 1")
@@ -441,6 +446,10 @@ public final class LiminalStructureManager {
             level.setBlock(base.offset(x, 0, z), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
         }
         fillBox(level, base.offset(-2, 1, -2), 4, 3, 4, Blocks.DIRT.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        // Clear the interior floor layer of fillBox so there is NO extra dirt layer blocking the door or floor!
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            level.setBlock(base.offset(x, 1, z), Blocks.AIR.defaultBlockState(), 3);
+        }
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
             level.setBlock(base.offset(x, 4, z), ModBlocks.BETA_GRASS_BLOCK.get().defaultBlockState(), 3);
         }
@@ -515,6 +524,7 @@ public final class LiminalStructureManager {
             level.setBlock(o.offset(porchX, 1, cz + 6), Blocks.OAK_FENCE.defaultBlockState(), 3);
         }
         registerZone("one_street_town", o.offset(9, 1, 16), exit, 24);
+        SafePlacementHelper.refreshBlockConnections(level, o, o.offset(19, 6, 32));
     }
 
     // 16. overgrown_greenhouse (Glass Box — glass/oak greenhouse, dry farmland, broken north pane, lone glowing poppy)
@@ -573,6 +583,7 @@ public final class LiminalStructureManager {
             level.setBlock(cellar.offset(x, 16, z), Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
         }
         registerZone("flooded_cellar_well", cellar.offset(2, 2, 8), exit, 22);
+        SafePlacementHelper.refreshBlockConnections(level, cellar, cellar.offset(5, 17, 19));
     }
 
     // =========================================================================
@@ -607,6 +618,7 @@ public final class LiminalStructureManager {
         WorldSignHelper.placeChest(level, o.offset(14, 3, 2), List.of(brokenIron, new ItemStack(Items.COBBLESTONE, 7)));
         level.setBlock(o.offset(13, 3, 1), Blocks.COBBLESTONE.defaultBlockState(), 3);
         registerZone("broken_bridge_archive", o.offset(9, 2, 2), exit, 22);
+        SafePlacementHelper.refreshBlockConnections(level, o, o.offset(19, 4, 5));
     }
 
     // 19. the_forgotten_dockhouse (Bait & Tackle Shed)
@@ -686,6 +698,7 @@ public final class LiminalStructureManager {
         WorldSignHelper.placeSign(level, o.offset(4, 1, 6), 0, "SOUTH:", "mine", "", "");
         WorldSignHelper.placeSign(level, o.offset(2, 1, 4), 4, "WEST:", "hill", "", "");
         registerZone("old_server_spawn_platform", o.offset(4, 1, 4), exit, 16);
+        SafePlacementHelper.refreshBlockConnections(level, o, o.offset(9, 4, 9));
     }
 
     // 22. the_unfinished_fence_farm (Three-Sided Pen)
@@ -709,6 +722,7 @@ public final class LiminalStructureManager {
             level.addFreshEntity(stray);
         }
         registerZone("the_unfinished_fence_farm", o.offset(4, 1, 4), exit, 16);
+        SafePlacementHelper.refreshBlockConnections(level, o, o.offset(9, 3, 9));
     }
 
     // 23. hollow_lighthouse (Dark Beacon)
@@ -764,7 +778,12 @@ public final class LiminalStructureManager {
         }
         level.setBlock(base.offset(1, 2, 3), Blocks.LEVER.defaultBlockState(), 3);
         WorldSignHelper.placeSign(level, base.offset(1, 1, 3), 4, "secret door", "(does nothing)", "", "");
-        level.setBlock(base.offset(4, 1, 4), Blocks.RED_BED.defaultBlockState(), 3);
+        level.setBlock(base.offset(4, 1, 3), Blocks.RED_BED.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.SOUTH)
+                .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3);
+        level.setBlock(base.offset(4, 1, 4), Blocks.RED_BED.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.SOUTH)
+                .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
         ItemStack diary = loreBook("Secret Base Log", "kid",
                 "Nobody will ever find this base!!\n\nEven if they walk right over the moss they'll never look down.\n\nBest hideout ever.");
         WorldSignHelper.placeChest(level, base.offset(1, 1, 5), List.of(diary, new ItemStack(Items.TORCH, 2), new ItemStack(Items.APPLE, 1)));
@@ -780,7 +799,8 @@ public final class LiminalStructureManager {
         StructurePlaceSettings settings = new StructurePlaceSettings()
                 .setIgnoreEntities(false)
                 .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
-        opt.get().placeInWorld(level, o, o, settings, level.getRandom(), 2);
+        opt.get().placeInWorld(level, o, o, settings, level.getRandom(), 3);
+        SafePlacementHelper.refreshBlockConnections(level, o.offset(-1, 0, -1), o.offset(24, 12, 16));
         registerZone("abandoned_player_base", o.offset(11, 2, 8), exit, 24);
         return true;
     }
@@ -820,11 +840,28 @@ public final class LiminalStructureManager {
     }
 
     /**
-     * Ticks non-Euclidean frustum-gated loops & psychological escape conditions for active structures.
+     * Ticks non-Euclidean frustum-gated loops & psychological escape conditions for active structures,
+     * plus natural worldgen structure triggers (e.g., flooded_cellar_well -> stillhere:the_below).
      */
     public static void tickActiveLoops(ServerLevel level, ServerPlayer player, StillHereSavedData data) {
-        if (ZONES.isEmpty()) return;
         BlockPos p = player.blockPosition();
+
+        // Check natural worldgen `flooded_cellar_well` tunnel portal -> stillhere:the_below (works even without command-spawned ZONES!)
+        if (!DimensionEventController.isStillHereDimension(level.dimension())
+                && level.getGameTime() % 20L == 0L
+                && !level.canSeeSky(p)) {
+            long now = level.getGameTime();
+            long cdUntil = WELL_TELEPORT_COOLDOWN.getOrDefault(player.getUUID(), 0L);
+            if (now >= cdUntil && isAtFloodedWellPortalEnd(level, p)) {
+                var start = level.structureManager().getStructureWithPieceAt(p, h -> h.is(FLOODED_WELL_KEY));
+                if (start != null && start.isValid()) {
+                    triggerFloodedWellPortal(player, data, now);
+                    return;
+                }
+            }
+        }
+
+        if (ZONES.isEmpty()) return;
 
         for (ActiveLiminalZone z : ZONES) {
             if (!p.closerThan(z.origin, z.radius)) continue;
@@ -925,18 +962,24 @@ public final class LiminalStructureManager {
                     }
                 }
                 case "flooded_cellar_well" -> {
-                    if (p.getY() <= z.origin.getY() + 3 && level.getGameTime() % 240 == 0) {
+                    long now = level.getGameTime();
+                    long cdUntil = WELL_TELEPORT_COOLDOWN.getOrDefault(player.getUUID(), 0L);
+                    if (now >= cdUntil && p.getY() <= z.origin.getY() + 3 && isAtFloodedWellPortalEnd(level, p)) {
+                        triggerFloodedWellPortal(player, data, now);
+                        return;
+                    }
+                    if (p.getY() <= z.origin.getY() + 3 && now % 240 == 0) {
                         StillHereNetworking.sendFakeSubtitle(player, "old_friend whispers down the tunnel", 0, 0, 1, 70);
                         SoundDirector.playSfx(player, ModSounds.SFX_MUFFLED_CRYING.get(), 0.5f, 0.95f);
                     }
                 }
                 case "abandoned_player_base" -> {
-                    // Rare dusk/night watcher (OUTLINE, SEEN, or UNSEEN) standing quietly near the farm fence!
+                    // Rare dusk/night watcher near the farm fence (SEEN/UNSEEN weighted 4x rarer than OUTLINE!)
                     long tod = level.getDayTime() % 24000L;
                     if (tod >= 12000L && level.getGameTime() % 480 == 0 && level.getRandom().nextInt(3) == 0) {
                         BlockPos fenceWatch = SafePlacementHelper.findSafeGround(level, z.origin.offset(12, 0, -6), 4);
                         if (SafePlacementHelper.enforceEntityCap(level, player) && fenceWatch.distSqr(p) > 36.0) {
-                            int pick = level.getRandom().nextInt(3);
+                            int pick = level.getRandom().nextInt(12);
                             var watcher = switch (pick) {
                                 case 0 -> ModEntities.SEEN.get().create(level);
                                 case 1 -> ModEntities.UNSEEN.get().create(level);
@@ -953,6 +996,27 @@ public final class LiminalStructureManager {
                 default -> {}
             }
         }
+    }
+
+    private static boolean isAtFloodedWellPortalEnd(ServerLevel level, BlockPos p) {
+        // The far end of flooded_cellar_well's submerged tunnel uniquely has LIGHT_BLUE_TERRACOTTA + ORANGE_TERRACOTTA floor markers
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 1; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockState st = level.getBlockState(p.offset(dx, dy, dz));
+                    if (st.is(Blocks.LIGHT_BLUE_TERRACOTTA) || st.is(Blocks.ORANGE_TERRACOTTA)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void triggerFloodedWellPortal(ServerPlayer player, StillHereSavedData data, long now) {
+        WELL_TELEPORT_COOLDOWN.put(player.getUUID(), now + 20L * 240L); // 4-minute cooldown so returning never loops!
+        data.discoverStructure("flooded_cellar_well");
+        DimensionEventController.enterTheBelow(player);
     }
 
     private LiminalStructureManager() {

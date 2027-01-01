@@ -93,10 +93,12 @@ public class UnseenEntity extends AbstractStillHereEntity {
 
         long tod = sl.getDayTime() % 24000L;
         boolean darkOrStorm = tod >= 11500L || !level.canSeeSky(pos) || sl.isRaining();
-        if (!darkOrStorm && rng.nextFloat() > 0.16f) return false;
+        if (!darkOrStorm && rng.nextFloat() > 0.07f) return false;
+        // v1.6.0: Combined with lowered biome modifier weight (12 -> 3), UNSEEN spawns ~4x less often overall
+        if (rng.nextFloat() > 0.85f) return false;
 
-        // Regional cap: at most 1 UNSEEN within 96 blocks
-        AABB area = new AABB(pos).inflate(96.0);
+        // Regional cap: at most 1 UNSEEN within 128 blocks
+        AABB area = new AABB(pos).inflate(128.0);
         return level.getEntitiesOfClass(UnseenEntity.class, area).isEmpty();
     }
 

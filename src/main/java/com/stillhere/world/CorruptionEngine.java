@@ -222,6 +222,7 @@ public final class CorruptionEngine {
                     BlockPos p = SafePlacementHelper.findSafeGround(level, o.east(i), 2);
                     level.setBlock(p, Blocks.OAK_FENCE.defaultBlockState(), 3);
                 }
+                SafePlacementHelper.refreshBlockConnections(level, o.offset(-1, -3, -1), o.offset(4, 3, 1));
             }
             case "crooked_doorframe" -> {
                 for (int y = 0; y < 3; y++) {
@@ -256,6 +257,7 @@ public final class CorruptionEngine {
                     }
                 }
                 level.setBlock(o.offset(2, 1, 0), Blocks.GLASS_PANE.defaultBlockState(), 3);
+                SafePlacementHelper.refreshBlockConnections(level, o.offset(-1, 0, -1), o.offset(4, 3, 4));
                 WorldSignHelper.placeSign(level, o.offset(2, 0, 2), 0, "", "left it", "unfinished", "");
             }
 
@@ -335,7 +337,12 @@ public final class CorruptionEngine {
                 placeWrongDoor(level, o.offset(3, 1, 0), Direction.SOUTH);
                 level.setBlock(o.offset(1, 1, 2), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
                 level.setBlock(o.offset(2, 1, 2), Blocks.FURNACE.defaultBlockState(), 3);
-                level.setBlock(o.offset(5, 1, 2), Blocks.RED_BED.defaultBlockState(), 3);
+                level.setBlock(o.offset(5, 1, 1), Blocks.RED_BED.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.SOUTH)
+                        .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3);
+                level.setBlock(o.offset(5, 1, 2), Blocks.RED_BED.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.SOUTH)
+                        .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
                 level.setBlock(o.offset(3, 4, 2), ModBlocks.FLICKER_LAMP.get().defaultBlockState(), 3);
                 level.setBlock(o.offset(3, 0, 3), ModBlocks.CORRUPT_BARRIER_SEAM.get().defaultBlockState(), 3);
             }

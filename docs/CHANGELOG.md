@@ -1,5 +1,26 @@
 # Changelog — stillhere
 
+## [1.6.0] - 2027-01-01
+### Complete 26-Structure Audit, Block-Connection & Interior Fixes
+- Recomputed exact `north`/`south`/`east`/`west` (and wall `low`/`up`) connections across all **26 `.nbt` structures** and added `SafePlacementHelper.refreshBlockConnections` to all Java structure & dimension builders (`LiminalStructureManager`, `CorruptionEngine`, `DimensionEventController`, `ExtendedRealmsController`) — eliminating isolated glass-pane rods, disconnected fences, walls, iron bars, and half-beds.
+- **`abandoned_player_base` fixes:**
+  - Switched front double doors `(6..7, 1..2, 2)` to open **outward** (`facing=north`, matched hinges).
+  - Relocated 2nd-floor stairs from `x=2` to `x=4` so the 2nd floor has 3 full blocks of headroom (and uncovered the west-wall glass panes).
+  - Added the missing 2nd-floor corner fence block at `(8, 5, 7)` and moved the east wall window off the oak door frame (`(12, 2, 3..4)`).
+  - Connected all 1st- and 2nd-floor double chests (`left`/`right`), stacked the formerly roof-blocked 2nd-floor double chest cleanly on top of `(4..5, 5, 12)` at `(4..5, 6, 12)` with open air above (preserving all loot NBT), and moved the 2nd-floor crafting table to `(6, 5, 12)`.
+- **`floating_dirt_hut` fix:** Removed the extra interior layer of dirt blocking the floor & doorway in both `floating_dirt_hut.nbt` and `LiminalStructureManager.buildFloatingDirtHut`.
+
+### 10-Block Entity Fog, 4× Rarer `SEEN`/`UNSEEN`, Mid-Sleep Jumpscares & Slower Corruption
+- **Close-Range Entity Fog (`EntityFogController`):** Changed `DETECTION_RADIUS` from `75.0` to **`10.0`** blocks with lighter fog planes (`10..58 blocks`) and relaxed Stage 3–4 Overworld fog (`56..86 blocks`) so distant horror entities stay clearly visible from afar.
+- **4× Less Frequent `SEEN` & `UNSEEN`:** Reduced `overworld_stalkers.json` weights (`seen: 14 -> 4`, `unseen: 12 -> 3`), added spawn-predicate rarity gating & 128-block regional cap, and cut cover-peeking & base-watcher weights by 4×.
+- **Mid-Sleep Jumpscares (`SleepHorrorController`):** Added direct mid-sleep full-screen `ENTITY_JUMPSCARE` + remastered audio hits while lying in bed (`#139 Standing Over The Bed`, `#142 Dream-Flash Corridor`, `#143 Someone Else In The Room`) before jolting awake cleanly.
+- **Slower Corruption:** Reduced passive Corruption rates across Phases 0–4 (~42% slower) in `TensionEngine` and reduced guilt-to-corruption spillover (`0.22 -> 0.12`) in `StillHereSavedData`.
+
+### New 14th Dimension (`stillhere:the_below`, Event `#145`) & Scarier Horror Realms
+- Added **`stillhere:the_below`** (`data/stillhere/dimension/the_below.json`, `dimension_type/the_below.json`, `ExtendedRealmsController.enterTheBelow`, Veil/fog profiles, Field Journal, `/stillhere teleport the_below`, `/stillhere force 145`).
+- Wired structure-triggered portal in `LiminalStructureManager`: walking to the far terracotta end of the submerged stone tunnel inside **`flooded_cellar_well`** (works for both natural worldgen AND command-spawned structures, with a 4-minute anti-loop cooldown) pulls the player into `stillhere:the_below`.
+- Upgraded **`zero_light`**, **`narrow_hall`**, **`endless_basement`**, **`attic`**, and **`static_clearing`** with remastered jumpscare audio signatures, mid-realm peripheral darts, binaural behind-shoulder exhales/steps, `CAMERA_PUNCH` recoils, and surprise sightings.
+
 ## [1.5.0] - 2027-01-01
 ### Corrupted Steve (`BLANK_PLAYER`) Distant Overworld Stalking
 - Added natural Overworld stalking behavior for `BLANK_PLAYER` via `StalkerBehaviorDirector` and `BlankPlayerEntity.setDistantOverworldStalker(true)`:

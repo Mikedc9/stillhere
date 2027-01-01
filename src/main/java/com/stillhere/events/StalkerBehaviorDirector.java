@@ -223,14 +223,15 @@ public final class StalkerBehaviorDirector {
             return;
         }
 
-        int roll = RNG.nextInt(10);
+        // v1.6.0: SEEN (7.5%) and UNSEEN (5%) spawn 4x less often from cover-peeking than before
+        int roll = RNG.nextInt(40);
         AbstractStillHereEntity ent;
-        if (roll < 5) {
-            ent = ModEntities.OUTLINE.get().create(level);
-        } else if (roll < 8) {
+        if (roll < 3) {
             ent = ModEntities.SEEN.get().create(level);
-        } else {
+        } else if (roll < 5) {
             ent = ModEntities.UNSEEN.get().create(level);
+        } else {
+            ent = ModEntities.OUTLINE.get().create(level);
         }
         if (ent == null) return;
 

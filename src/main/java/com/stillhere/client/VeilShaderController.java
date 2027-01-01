@@ -105,7 +105,7 @@ public final class VeilShaderController {
                 case "whiteout" -> { targetWhiteout = 0.32f; targetDesat = 0.28f; targetVignette = 0.12f; }
                 case "before_loaded" -> { targetWhiteout = 0.18f; targetDesat = 0.16f; targetVignette = 0.14f; }
                 // v1.4.0: Clamped vignette in dark horror realms so walls/floors/entities remain readable
-                case "zero_light", "narrow_hall", "endless_basement", "attic" -> { targetDesat = 0.42f; targetVignette = 0.40f; }
+                case "zero_light", "narrow_hall", "endless_basement", "attic", "the_below" -> { targetDesat = 0.42f; targetVignette = 0.38f; }
                 case "static_clearing" -> { targetDesat = 0.50f; targetVignette = 0.42f; targetGlitch = 0.12f; }
                 case "old_house", "treehouse", "last_campfire", "unpacked_bedroom", "quiet_pier", "old_swing" -> {
                     targetDesat = 0.06f; targetVignette = 0.16f; targetWarmth = 0.68f;

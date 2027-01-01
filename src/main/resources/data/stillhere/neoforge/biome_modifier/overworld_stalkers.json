@@ -4,13 +4,13 @@
   "spawners": [
     {
       "type": "stillhere:seen",
-      "weight": 14,
+      "weight": 4,
       "minCount": 1,
       "maxCount": 1
     },
     {
       "type": "stillhere:unseen",
-      "weight": 12,
+      "weight": 3,
       "minCount": 1,
       "maxCount": 1
     }
