@@ -800,8 +800,8 @@ public final class LiminalStructureManager {
                 .setIgnoreEntities(false)
                 .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
         opt.get().placeInWorld(level, o, o, settings, level.getRandom(), 3);
-        SafePlacementHelper.refreshBlockConnections(level, o.offset(-1, 0, -1), o.offset(24, 12, 16));
-        registerZone("abandoned_player_base", o.offset(11, 2, 8), exit, 24);
+        SafePlacementHelper.refreshBlockConnections(level, o.offset(-1, 0, -1), o.offset(23, 12, 15));
+        registerZone("abandoned_player_base", o.offset(11, 2, 7), exit, 24);
         return true;
     }
 

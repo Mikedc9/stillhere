@@ -1,5 +1,23 @@
 # Changelog — stillhere
 
+## [1.7.0] - 2027-01-02
+### Custom Player Base & Zero Light Repeating Labyrinth
+- Replaced `abandoned_player_base.nbt` with the custom handcrafted `player-base.nbt` (`23×12×15`) and updated `LiminalStructureManager.buildAbandonedPlayerBase` bounds.
+- Added `zero_light_corridor.nbt` (`4×5×27`) and rebuilt `DimensionEventController.enterZeroLight` into a disorienting 3×3-hub repeating, turning labyrinth with cross-corridors, loops, two deceptive dead-end branches (`WRONG_DOOR` trap + `"WRONG WAY"` sign), popping redstone wall torches, and a hidden dimly lit oak exit door at Hub `(2, 2)`.
+
+### Shorter, Darker Scary Dimensions
+- Reduced `ambient_light` (`0.06–0.08`), tightened dark fog planes (`3..18 blocks`), and stripped bright floodlights across `zero_light`, `narrow_hall`, `endless_basement`, `attic`, `static_clearing`, and `the_below` so players can barely see while still navigating and spotting glowing monsters.
+- Shortened dimension stay times across all 14 realms (`whiteout` ~38s, `zero_light` ~65s, `before_loaded` ~55s, `narrow_hall`/`endless_basement`/`attic`/`static_clearing`/`the_below` ~40–43s, memory realms ~14s reward + 2s sneak exit / ~45s cap).
+
+### Fixed `NULL_CHUNK` Wall-Clipping, Terrifying Animation & Emissive Horror Entities
+- Removed wall-clipping `setPos` movement from `NullChunkEntity` and `DimensionEventController`; gave `NULL_CHUNK` proper `PathfinderMob` attributes (`MOVEMENT_SPEED=0.34`, `STEP_HEIGHT=1.15`) and corner-turning navigation + door-opening.
+- Overhauled `null_chunk.animation.json` with a violent broken-neck snapping stride (`blink_rush`) and shuddering corridor unfold (`unfold_corridor`).
+- Generated 6 full-bright `_glowmask.png` emissive textures (`null_chunk`, `seen`, `unseen`, `blank_player`, `outline`, `remember`) and wired `AutoGlowingGeoLayer` + minimum block-light visibility floors in `StillHereEntityRenderers`.
+
+### Chair-Jumping Jumpscares & 8 New Loud Horror SFX (55 Total SFX)
+- Regenerated 12 high-contrast **256×256** close-up horror jumpscare face textures and upgraded `EntityJumpscareOverlay` with a 2-tick dead-black silence cut, explosive `94% -> 148%` screen lunge, `±34°` multi-axis camera snap, FOV slam `28° -> 118°`, and Flash Guard safe mode.
+- Added 8 new loud mono horror SFX (`scream_shriek_loud`, `metallic_screech_slam`, `corridor_roar_stinger`, `neck_crack_lunge`, `static_burst_scream`, `whisper_choir_burst`, `door_bang_violent`, `breath_in_ear_loud`) and dual-layered jumpscare playback in `SoundDirector`.
+
 ## [1.6.0] - 2027-01-01
 ### Complete 26-Structure Audit, Block-Connection & Interior Fixes
 - Recomputed exact `north`/`south`/`east`/`west` (and wall `low`/`up`) connections across all **26 `.nbt` structures** and added `SafePlacementHelper.refreshBlockConnections` to all Java structure & dimension builders (`LiminalStructureManager`, `CorruptionEngine`, `DimensionEventController`, `ExtendedRealmsController`) — eliminating isolated glass-pane rods, disconnected fences, walls, iron bars, and half-beds.

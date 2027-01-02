@@ -310,9 +310,9 @@ public final class StalkerBehaviorDirector {
                 BlockPos doorPos = doorOpt.get();
                 BlockState st = level.getBlockState(doorPos);
                 if (st.getBlock() instanceof DoorBlock && !st.getValue(DoorBlock.OPEN)) {
-                    level.playSound(null, doorPos, ModSounds.SFX_WOOD_KNOCK.get(), SoundSource.AMBIENT, 0.65f, 0.68f);
-                    level.playSound(null, doorPos, SoundEvents.WOODEN_DOOR_CLOSE, SoundSource.AMBIENT, 0.55f, 0.72f);
-                    StillHereNetworking.sendFakeSubtitle(player, "Door handle rattles slowly", 0, 0, 0, 65);
+                    level.playSound(null, doorPos, ModSounds.SFX_DOOR_BANG_VIOLENT.get(), SoundSource.HOSTILE, 1.35f, 0.88f);
+                    level.playSound(null, doorPos, SoundEvents.WOODEN_DOOR_CLOSE, SoundSource.HOSTILE, 0.8f, 0.72f);
+                    StillHereNetworking.sendFakeSubtitle(player, "Something bangs violently on your door", 0, 0, 0, 65);
                 }
             }
         }

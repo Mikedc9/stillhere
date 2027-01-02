@@ -1,4 +1,4 @@
-# stillhere (v1.6.0)
+# stillhere (v1.7.0)
 
 A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted emotional arc — beginning in oppressive, terrifying hostility before slowly collapsing into overwhelming guilt, nostalgia, and existential loneliness.
 
@@ -6,7 +6,24 @@ A Minecraft **1.21.1 NeoForge** psychological horror & ARG mod with an inverted 
 
 ---
 
-## What's New in v1.6.0 (Structure Overhaul, Close-Range Fog, Rarer Stalkers, Mid-Sleep Jumpscares, The Below Dimension & Scarier Realms)
+## What's New in v1.7.0 (Custom Player Base, Zero Light Repeating Labyrinth, Darker/Faster Dimensions, Emissive Horror Entities, Chair-Jumping Jumpscares & 8 Loud Horror SFX)
+- **Custom Player Base Structure:** Replaced `abandoned_player_base.nbt` with the custom handcrafted `player-base.nbt` (`23×12×15`, full farm, armor stands, connected blocks).
+- **`Zero Light` Repeating, Turning Labyrinth (`zero_light_corridor.nbt`):** Rebuilt `stillhere:zero_light` into a disorienting multi-junction turning labyrinth stamped from the custom `zero-light.nbt` corridor with loops, cross-corridors, deceptive dead-end branches, fake `WRONG_DOOR` traps, popping redstone torches, and a single hidden dimly lit wooden exit door.
+- **Shorter, Punchier, Darker Scary Dimensions:**
+  - Tightened stay durations across **all 14 dimensions** (`whiteout` ~38s, `zero_light` ~65s, `before_loaded` ~55s, `narrow_hall`/`endless_basement`/`attic`/`static_clearing`/`the_below` ~40–43s, nostalgic memory realms ~14s reward + 2s sneak exit / ~45s cap) so realms feel relentless and gripping instead of slow.
+  - Lowered `ambient_light` (`0.06–0.08`) and trimmed bright floodlights across all scary dimensions so you can barely see the walls & turns — just enough to navigate and spot the monsters lurking ahead.
+- **Fixed `NULL_CHUNK` Wall-Clipping + Terrifying New Moving Animation:**
+  - Removed wall-clipping `setPos` teleports in `NullChunkEntity` and `DimensionEventController` — `NULL_CHUNK` now uses genuine `PathfinderMob` navigation (`MOVEMENT_SPEED=0.34`, `STEP_HEIGHT=1.15`), physically turning corners down corridors and flinging doors open without passing through solid blocks!
+  - Completely overhauled `null_chunk.animation.json` with a violent broken-neck snapping head (`±64°`), hunched shuddering torso, elongated clawing arms, and frantic asymmetrical striding legs.
+- **Easier-to-See, Scarier Horror Entities (`AutoGlowingGeoLayer`):**
+  - Added full-bright emissive `_glowmask.png` eyes, jagged teeth, glitch cracks, and spectral rims + minimum entity visibility light floor across `NULL_CHUNK`, `SEEN`, `UNSEEN`, `BLANK_PLAYER`, `OUTLINE`, and `REMEMBER` so every horror entity pierces straight out of dark corridors and night fog!
+- **Chair-Jumping Jumpscares & 8 New Loud Horror SFX (55 Total SFX):**
+  - Regenerated 12 high-contrast **256×256** close-up nightmare jumpscare faces and upgraded `EntityJumpscareOverlay` with a 2-tick dead-black silence cut, explosive `94% -> 148%` screen-height lunge, `±34°` multi-axis camera snap, FOV slam `28° -> 118°`, and Flash Guard safe mode.
+  - Added **8 new loud, calibrated mono horror SFX** (`scream_shriek_loud`, `metallic_screech_slam`, `corridor_roar_stinger`, `neck_crack_lunge`, `static_burst_scream`, `whisper_choir_burst`, `door_bang_violent`, `breath_in_ear_loud`) and dual-layered jumpscare playback in `SoundDirector`.
+
+---
+
+## Previously Added in v1.6.0 (Structure Overhaul, Close-Range Fog, Rarer Stalkers, Mid-Sleep Jumpscares, The Below Dimension & Scarier Realms)
 - **Complete 26-Structure Audit & Block-Connection Overhaul (0 Isolated Rods / 0 Build Mistakes):**
   - **Connected Glass Panes, Fences, Walls, Iron Bars & Double Chests Everywhere:** Fixed all 26 `.nbt` templates AND added `SafePlacementHelper.refreshBlockConnections` across every Java structure & dimension builder (fixing isolated glass-pane rods in `one_wall_corner` and disconnected fences/walls across `abandoned_player_base`, `abandoned_minecart_line`, `broken_bridge_archive`, `one_street_town`, `the_unfinished_fence_farm`, `flooded_cellar_well`, `dock_00`, `old_server_spawn_platform`, `old_house`, and `treehouse`).
   - **`abandoned_player_base` Interior & Door Overhaul:**

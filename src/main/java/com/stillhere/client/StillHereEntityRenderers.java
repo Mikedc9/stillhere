@@ -12,19 +12,22 @@ import com.stillhere.entities.TheHostEntity;
 import com.stillhere.entities.UnseenEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.util.Color;
 
 /**
- * Registers GeckoLib 4.8.4 renderers for all 6 custom entities.
+ * Registers GeckoLib 4.8.4 renderers for all 8 custom entities.
+ * v1.7.0: Adds AutoGlowingGeoLayer (_glowmask.png emissive eyes/teeth/cracks) + minimum visibility
+ * block-light floor on all horror entities so they pierce through pitch-dark dimensions and night fog!
  */
 public final class StillHereEntityRenderers {
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
@@ -45,6 +48,12 @@ public final class StillHereEntityRenderers {
     public static class OutlineRenderer extends GeoEntityRenderer<OutlineEntity> {
         public OutlineRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, new DefaultedEntityGeoModel<>(rl("outline")));
+            this.addRenderLayer(new AutoGlowingGeoLayer<>(this));
+        }
+
+        @Override
+        protected int getBlockLightLevel(OutlineEntity entity, BlockPos pos) {
+            return Math.max(super.getBlockLightLevel(entity, pos), 7);
         }
 
         @Override
@@ -55,14 +64,19 @@ public final class StillHereEntityRenderers {
 
         @Override
         public Color getRenderColor(OutlineEntity animatable, float partialTick, int packedLight) {
-            // Faint translucent fog-edge presence
-            return Color.ofRGBA(0.86f, 0.89f, 0.92f, 0.78f);
+            return Color.ofRGBA(0.92f, 0.94f, 0.97f, 0.88f);
         }
     }
 
     public static class BlankPlayerRenderer extends GeoEntityRenderer<BlankPlayerEntity> {
         public BlankPlayerRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, new DefaultedEntityGeoModel<>(rl("blank_player")));
+            this.addRenderLayer(new AutoGlowingGeoLayer<>(this));
+        }
+
+        @Override
+        protected int getBlockLightLevel(BlankPlayerEntity entity, BlockPos pos) {
+            return Math.max(super.getBlockLightLevel(entity, pos), 7);
         }
 
         @Override
@@ -75,6 +89,12 @@ public final class StillHereEntityRenderers {
     public static class RememberRenderer extends GeoEntityRenderer<RememberEntity> {
         public RememberRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, new DefaultedEntityGeoModel<>(rl("remember")));
+            this.addRenderLayer(new AutoGlowingGeoLayer<>(this));
+        }
+
+        @Override
+        protected int getBlockLightLevel(RememberEntity entity, BlockPos pos) {
+            return Math.max(super.getBlockLightLevel(entity, pos), 7);
         }
 
         @Override
@@ -85,16 +105,12 @@ public final class StillHereEntityRenderers {
 
         @Override
         public Color getRenderColor(RememberEntity animatable, float partialTick, int packedLight) {
-            // Subtle flickering desaturated alpha
-            float flicker = 0.68f + 0.18f * (float) Math.sin((animatable.tickCount + partialTick) * 0.65f);
-            return Color.ofRGBA(0.75f, 0.77f, 0.80f, flicker);
+            float flicker = 0.78f + 0.18f * (float) Math.sin((animatable.tickCount + partialTick) * 0.65f);
+            return Color.ofRGBA(0.84f, 0.87f, 0.92f, flicker);
         }
 
         @Override
         public ResourceLocation getTextureLocation(RememberEntity animatable) {
-            // Note: our remember.geo.json uses packed UVs matched to remember.png;
-            // we keep remember.png for exact UV mapping while applying flickering desaturated tint,
-            // and fall back cleanly if local player exists.
             AbstractClientPlayer player = Minecraft.getInstance().player;
             if (player != null && animatable.getAnimState() == RememberEntity.STATE_SKIN_SHED) {
                 return super.getTextureLocation(animatable);
@@ -106,6 +122,13 @@ public final class StillHereEntityRenderers {
     public static class NullChunkRenderer extends GeoEntityRenderer<NullChunkEntity> {
         public NullChunkRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, new DefaultedEntityGeoModel<>(rl("null_chunk")));
+            this.addRenderLayer(new AutoGlowingGeoLayer<>(this));
+        }
+
+        @Override
+        protected int getBlockLightLevel(NullChunkEntity entity, BlockPos pos) {
+            // Clearly discernible ominous dark silhouette even in 0.06 ambient_light zero_light corridors!
+            return Math.max(super.getBlockLightLevel(entity, pos), 6);
         }
 
         @Override
@@ -138,6 +161,11 @@ public final class StillHereEntityRenderers {
         }
 
         @Override
+        protected int getBlockLightLevel(TheHostEntity entity, BlockPos pos) {
+            return Math.max(super.getBlockLightLevel(entity, pos), 7);
+        }
+
+        @Override
         public RenderType getRenderType(TheHostEntity animatable, ResourceLocation texture,
                                         @Nullable MultiBufferSource bufferSource, float partialTick) {
             return RenderType.entityCutoutNoCull(texture);
@@ -145,7 +173,6 @@ public final class StillHereEntityRenderers {
 
         @Override
         public Color getRenderColor(TheHostEntity animatable, float partialTick, int packedLight) {
-            // Stark austere classic black silhouette with crisp square cutout (minimal emissive)
             return Color.WHITE;
         }
     }
@@ -153,6 +180,12 @@ public final class StillHereEntityRenderers {
     public static class SeenRenderer extends GeoEntityRenderer<SeenEntity> {
         public SeenRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, new DefaultedEntityGeoModel<>(rl("seen")));
+            this.addRenderLayer(new AutoGlowingGeoLayer<>(this));
+        }
+
+        @Override
+        protected int getBlockLightLevel(SeenEntity entity, BlockPos pos) {
+            return Math.max(super.getBlockLightLevel(entity, pos), 8);
         }
 
         @Override
@@ -165,6 +198,12 @@ public final class StillHereEntityRenderers {
     public static class UnseenRenderer extends GeoEntityRenderer<UnseenEntity> {
         public UnseenRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, new DefaultedEntityGeoModel<>(rl("unseen")));
+            this.addRenderLayer(new AutoGlowingGeoLayer<>(this));
+        }
+
+        @Override
+        protected int getBlockLightLevel(UnseenEntity entity, BlockPos pos) {
+            return Math.max(super.getBlockLightLevel(entity, pos), 8);
         }
 
         @Override
@@ -175,9 +214,8 @@ public final class StillHereEntityRenderers {
 
         @Override
         public Color getRenderColor(UnseenEntity animatable, float partialTick, int packedLight) {
-            // Subtle flickering shadow-rim alpha shift
-            float pulse = 0.86f + 0.12f * (float) Math.sin((animatable.tickCount + partialTick) * 0.45f);
-            return Color.ofRGBA(0.96f, 0.96f, 0.98f, pulse);
+            float pulse = 0.90f + 0.10f * (float) Math.sin((animatable.tickCount + partialTick) * 0.45f);
+            return Color.ofRGBA(0.98f, 0.98f, 1.0f, pulse);
         }
     }
 

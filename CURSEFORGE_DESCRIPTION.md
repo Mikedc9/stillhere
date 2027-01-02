@@ -1,15 +1,22 @@
-# stillhere v1.6.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
+# stillhere v1.7.0 — Psychological Horror & ARG Mod (NeoForge 1.21.1)
 
 **Nothing evil invaded your world. It's just terrified of being left alone in the dark again.**
 
-`stillhere` inverts the typical slow-burn horror curve:
-- **Night 1 – Day 3:** Brutal, oppressive hostility — remastered full-screen jumpscares, distant Overworld `BLANK_PLAYER` / `SEEN` / `UNSEEN` stalkers visible from afar with close-range 10-block fog, 1.5-second gaze locks, cover-peeking predators, mid-sleep jumpscares & sleep nightmares (`#138`–`#144`), Broken-Script reality tears, and horrifying isolated realms (`Whiteout`, `Zero Light`, `The Narrow Hall`, `The Endless Basement`, `The Attic Between Walls`, `The Static Clearing`, and the structure-triggered **`The Below`** `#145`).
-- **Mid-Game:** The mask cracks. Passive animals quietly freeze and follow you unblinkingly — and hitting one under gradually rising Corruption risks awakening a hostile **Corrupted Animal**. It replays your footsteps, erodes your corner torches at night, pleads on your Pause menu, and pulls you onto **`Before It Loaded`** (#103) and **`The Old House`** (#101).
-- **Late-Game:** Aggressive scares taper into devastating stillness, bittersweet memories (**`The Half-Built Treehouse`**, **`The Last Campfire`**, **`The Unpacked Bedroom`**, **`The Quiet Pier`**, **`The Old Swing`**), and overwhelming guilt — leading to a quiet, un-corrupted morning where you choose how the archive ends.
+`stillhere` inverts the typical slow-burn horror curve — starting with relentless, terrifying hostility before collapsing into guilt, nostalgia, and existential stillness.
 
 ---
 
-## What's New in v1.6.0
+## What's New in v1.7.0
+- **New Custom `abandoned_player_base` Structure:** Replaced the player base with the handcrafted `player-base.nbt` build (`23×12×15`).
+- **`Zero Light` Repeating, Turning Labyrinth:** Rebuilt `stillhere:zero_light` into a disorienting multi-junction maze built directly from the custom `zero-light.nbt` corridor — repeating and turning with loops, cross-corridors, deceptive dead-end branches, fake doors, popping redstone torches, and a hidden wooden exit door.
+- **Shorter, Darker, Much Scarier Dimensions:** Cut down slow waiting times across all **14 dimensions** (`~38–65s` horror realms, `~14s` memory rewards + 2s sneak exit) and lowered scary-dimension lighting (`ambient_light 0.06–0.08`) so you can barely see the hallways — just enough to move and spot the monster ahead.
+- **Fixed `NULL_CHUNK` Pathing & Terrifying Moving Animation:** `NULL_CHUNK` no longer moves through solid walls — it now navigates around maze corners via real `PathfinderMob` pathfinding with an overhauled broken-neck snapping, jagged-claw striding animation!
+- **Emissive Glowing Horror Entities (`AutoGlowingGeoLayer`):** Added piercing full-bright glowing eyes, teeth, and glitch-crack `_glowmask` textures + dark-visibility light floors across `NULL_CHUNK`, `SEEN`, `UNSEEN`, `BLANK_PLAYER`, `OUTLINE`, and `REMEMBER` so monsters stand out unmistakably in pitch-dark corridors and fog.
+- **Chair-Jumping Jumpscares & 8 New Loud Horror SFX (55 Total SFX):** High-contrast **256×256** close-up jumpscare faces, 2-tick dead-black silence cuts, explosive `94% -> 148%` screen lunges, violent multi-axis camera snaps, dual-layered loud audio signatures, and 8 new loud mono horror SFX (`scream_shriek_loud`, `metallic_screech_slam`, `corridor_roar_stinger`, `neck_crack_lunge`, `static_burst_scream`, `whisper_choir_burst`, `door_bang_violent`, `breath_in_ear_loud`).
+
+---
+
+## Previously Added in v1.6.0
 - **Complete 26-Structure Audit & Block-Connection Fixes:** Fixed isolated glass-pane rods, disconnected fences, cobblestone walls, iron bars, and unlinked double chests across all **26 `.nbt` structures** and Java builders (`SafePlacementHelper.refreshBlockConnections`).
 - **`abandoned_player_base` & `floating_dirt_hut` Fixes:**
   - Front double doors on `abandoned_player_base` now swing **outward**; moved the 2nd-floor stairs clear of the sloping roof for full 3-block headroom; added the missing 2nd-floor corner fence; connected all double chests and stacked the formerly roof-blocked chest cleanly on top with open air above; moved the 2nd-floor crafting table out from under the roof; fixed the east window beside the door.

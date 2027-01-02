@@ -314,18 +314,17 @@ public final class EntityJumpscareOverlay {
             float progress = 1.0f - ((float) jumpscareTicks / (float) jumpscareMaxTicks);
             double base = event.getFOV();
             double target;
-            if (progress < 0.25f) {
-                target = Mth.lerp(progress / 0.25f, base, 38.0);
-            } else if (progress < 0.65f) {
-                target = Mth.lerp((progress - 0.25f) / 0.40f, 38.0, 108.0);
+            if (progress < 0.22f) {
+                target = Mth.lerp(progress / 0.22f, base, 28.0);
+            } else if (progress < 0.62f) {
+                target = Mth.lerp((progress - 0.22f) / 0.40f, 28.0, 118.0);
             } else {
-                target = Mth.lerp((progress - 0.65f) / 0.35f, 108.0, base);
+                target = Mth.lerp((progress - 0.62f) / 0.38f, 118.0, base);
             }
             event.setFOV(target);
         } else if (cameraPunchTicks > 0) {
-            event.setFOV(event.getFOV() - cameraPunchTicks * 2.6);
+            event.setFOV(event.getFOV() - cameraPunchTicks * 3.2);
         } else if (gazeLockPulseTicks > 0 && gazeLockStage > 0) {
-            // Subtle escalating tunnel-vision tighten during the 1.5s direct gaze lock-on
             double tighten = gazeLockStage * 1.45;
             event.setFOV(Math.max(42.0, event.getFOV() - tighten));
         }
@@ -334,14 +333,14 @@ public final class EntityJumpscareOverlay {
     public static void applyCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (jumpscareTicks > 0) {
             float mag = (float) jumpscareTicks / (float) Math.max(1, jumpscareMaxTicks);
-            float shakeRoll = (RNG.nextFloat() - 0.5f) * 22.0f * mag;
-            float shakePitch = (RNG.nextFloat() - 0.5f) * 14.0f * mag;
-            float shakeYaw = (RNG.nextFloat() - 0.5f) * 12.0f * mag;
+            float shakeRoll = (RNG.nextFloat() - 0.5f) * 34.0f * mag;
+            float shakePitch = (RNG.nextFloat() - 0.5f) * 22.0f * mag;
+            float shakeYaw = (RNG.nextFloat() - 0.5f) * 18.0f * mag;
             event.setRoll(event.getRoll() + shakeRoll);
             event.setPitch(event.getPitch() + shakePitch);
             event.setYaw(event.getYaw() + shakeYaw);
         } else if (cameraPunchTicks > 0) {
-            event.setRoll(event.getRoll() + (RNG.nextFloat() - 0.5f) * 5.0f);
+            event.setRoll(event.getRoll() + (RNG.nextFloat() - 0.5f) * 7.5f);
         } else if (lookUpLockTicks > 0) {
             event.setPitch(-82.0f);
         }
@@ -404,44 +403,57 @@ public final class EntityJumpscareOverlay {
     }
 
     private static void renderFullScreenEntityJumpscare(GuiGraphics gg, int w, int h, boolean flashGuard) {
-        float progress = 1.0f - ((float) jumpscareTicks / (float) Math.max(1, jumpscareMaxTicks));
-        int frame = (jumpscareTicks / 2) % 2;
+        int elapsed = jumpscareMaxTicks - jumpscareTicks;
+        // 2-tick dead-black silence cut right before the face explodes into camera!
+        if (elapsed < 2) {
+            gg.fill(0, 0, w, h, 0xF8020204);
+            return;
+        }
+
+        float progress = (float) (elapsed - 2) / (float) Math.max(1, jumpscareMaxTicks - 2);
+        int frame = (jumpscareTicks) % 2; // Rapid visceral twitching every single tick!
         ResourceLocation faceTex = ResourceLocation.fromNamespaceAndPath(
                 StillHereMod.MOD_ID, "textures/gui/jumpscare/" + activeEntity + "_" + frame + ".png");
 
         if (flashGuard) {
-            int bgAlpha = ((int) ((1.0f - progress * 0.35f) * 215.0f)) << 24;
-            gg.fill(0, 0, w, h, bgAlpha | 0x160306);
+            int bgAlpha = ((int) ((1.0f - progress * 0.30f) * 230.0f)) << 24;
+            gg.fill(0, 0, w, h, bgAlpha | 0x1A0205);
         } else {
-            boolean invertPulse = (jumpscareTicks % 3 == 0);
-            int bg = invertPulse ? 0xE22A0408 : 0xEB040407;
+            int bg = switch (jumpscareTicks % 4) {
+                case 0 -> 0xF23A0208;
+                case 2 -> 0xEC160205;
+                case 3 -> (elapsed < 5) ? 0xD8D8D8E0 : 0xF0030306;
+                default -> 0xF2030306;
+            };
             gg.fill(0, 0, w, h, bg);
         }
 
-        float zoom = Mth.lerp(Math.min(1.0f, progress * 2.4f), 0.88f, 1.22f);
+        // Violent explosive lunge straight out of the screen: 94% -> 148% viewport height!
+        float zoom = Mth.lerp(Math.min(1.0f, progress * 3.2f), 0.94f, 1.48f);
         int size = (int) (h * zoom);
-        int jx = (int) ((RNG.nextFloat() - 0.5f) * 28.0f);
-        int jy = (int) ((RNG.nextFloat() - 0.5f) * 24.0f);
+        int jx = (int) ((RNG.nextFloat() - 0.5f) * 44.0f);
+        int jy = (int) ((RNG.nextFloat() - 0.5f) * 38.0f);
         int cx = (w - size) / 2 + jx;
         int cy = (h - size) / 2 + jy;
 
         RenderSystem.enableBlend();
-        int split = Math.max(4, size / 24);
-        RenderSystem.setShaderColor(1.0f, 0.12f, 0.18f, 0.45f);
+        int split = Math.max(6, size / 18);
+        RenderSystem.setShaderColor(1.0f, 0.06f, 0.12f, 0.62f);
         gg.blit(faceTex, cx - split, cy, 0, 0, size, size, size, size);
-        RenderSystem.setShaderColor(0.15f, 0.92f, 1.0f, 0.40f);
-        gg.blit(faceTex, cx + split, cy - 2, 0, 0, size, size, size, size);
+        RenderSystem.setShaderColor(0.10f, 0.92f, 1.0f, 0.48f);
+        gg.blit(faceTex, cx + split, cy - 3, 0, 0, size, size, size, size);
 
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 0.98f);
+        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         gg.blit(faceTex, cx, cy, 0, 0, size, size, size, size);
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        int rollY = (int) ((System.currentTimeMillis() / 12L) % Math.max(1, h));
-        gg.fill(0, rollY, w, Math.min(h, rollY + 10), 0x44FFFFFF);
-        for (int i = 0; i < 6; i++) {
-            int sy = RNG.nextInt(Math.max(1, h - 4));
-            int sh = 1 + RNG.nextInt(4);
-            gg.fill(0, sy, w, sy + sh, (i % 2 == 0) ? 0x66000000 : (flashGuard ? 0x33220408 : 0x55FF1830));
+        // Aggressive VHS static tears & blood-crimson scanlines
+        int rollY = (int) ((System.currentTimeMillis() / 9L) % Math.max(1, h));
+        gg.fill(0, rollY, w, Math.min(h, rollY + 14), flashGuard ? 0x33661018 : 0x66FFFFFF);
+        for (int i = 0; i < 10; i++) {
+            int sy = RNG.nextInt(Math.max(1, h - 6));
+            int sh = 2 + RNG.nextInt(6);
+            gg.fill(0, sy, w, sy + sh, (i % 2 == 0) ? 0x77000000 : (flashGuard ? 0x44280408 : 0x66FF1428));
         }
     }
 

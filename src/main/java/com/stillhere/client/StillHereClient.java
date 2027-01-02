@@ -341,14 +341,14 @@ public class StillHereClient {
         if (StillHereMod.MOD_ID.equals(dimNs)) {
             switch (dimPath) {
                 case "old_house" -> { event.setNearPlaneDistance(10.0F); event.setFarPlaneDistance(38.0F); }
-                case "zero_light" -> { event.setNearPlaneDistance(6.0F); event.setFarPlaneDistance(28.0F); }
+                case "zero_light" -> { event.setNearPlaneDistance(3.0F); event.setFarPlaneDistance(17.0F); }
                 case "before_loaded" -> { event.setNearPlaneDistance(14.0F); event.setFarPlaneDistance(54.0F); }
-                // 4 Terrifying Jumpscare Dimensions (readable low-light horror)
-                case "narrow_hall" -> { event.setNearPlaneDistance(7.0F); event.setFarPlaneDistance(30.0F); }
-                case "endless_basement" -> { event.setNearPlaneDistance(6.5F); event.setFarPlaneDistance(26.0F); }
-                case "attic" -> { event.setNearPlaneDistance(6.5F); event.setFarPlaneDistance(26.0F); }
-                case "static_clearing" -> { event.setNearPlaneDistance(10.0F); event.setFarPlaneDistance(36.0F); }
-                case "the_below" -> { event.setNearPlaneDistance(7.5F); event.setFarPlaneDistance(32.0F); }
+                // 5 Terrifying Jumpscare Dimensions (barely-visible dark horror — enough to move & spot glowing monsters!)
+                case "narrow_hall" -> { event.setNearPlaneDistance(3.5F); event.setFarPlaneDistance(18.0F); }
+                case "endless_basement" -> { event.setNearPlaneDistance(3.0F); event.setFarPlaneDistance(16.0F); }
+                case "attic" -> { event.setNearPlaneDistance(3.5F); event.setFarPlaneDistance(16.0F); }
+                case "static_clearing" -> { event.setNearPlaneDistance(5.0F); event.setFarPlaneDistance(22.0F); }
+                case "the_below" -> { event.setNearPlaneDistance(3.5F); event.setFarPlaneDistance(18.0F); }
                 // 5 Nostalgic "Remembering the Past" Dimensions
                 case "treehouse" -> { event.setNearPlaneDistance(14.0F); event.setFarPlaneDistance(48.0F); }
                 case "last_campfire" -> { event.setNearPlaneDistance(11.0F); event.setFarPlaneDistance(40.0F); }
@@ -383,13 +383,13 @@ public class StillHereClient {
         if (StillHereMod.MOD_ID.equals(dimNs)) {
             switch (dimPath) {
                 case "old_house" -> { event.setRed(0.58F); event.setGreen(0.56F); event.setBlue(0.54F); }
-                case "zero_light" -> { event.setRed(0.07F); event.setGreen(0.08F); event.setBlue(0.10F); }
+                case "zero_light" -> { event.setRed(0.025F); event.setGreen(0.025F); event.setBlue(0.032F); }
                 case "before_loaded" -> { event.setRed(0.76F); event.setGreen(0.86F); event.setBlue(0.98F); }
-                case "narrow_hall" -> { event.setRed(0.11F); event.setGreen(0.12F); event.setBlue(0.14F); }
-                case "endless_basement" -> { event.setRed(0.07F); event.setGreen(0.08F); event.setBlue(0.095F); }
-                case "attic" -> { event.setRed(0.13F); event.setGreen(0.11F); event.setBlue(0.10F); }
-                case "static_clearing" -> { event.setRed(0.26F); event.setGreen(0.21F); event.setBlue(0.22F); }
-                case "the_below" -> { event.setRed(0.06F); event.setGreen(0.08F); event.setBlue(0.11F); }
+                case "narrow_hall" -> { event.setRed(0.035F); event.setGreen(0.038F); event.setBlue(0.045F); }
+                case "endless_basement" -> { event.setRed(0.022F); event.setGreen(0.026F); event.setBlue(0.035F); }
+                case "attic" -> { event.setRed(0.042F); event.setGreen(0.035F); event.setBlue(0.032F); }
+                case "static_clearing" -> { event.setRed(0.09F); event.setGreen(0.07F); event.setBlue(0.08F); }
+                case "the_below" -> { event.setRed(0.022F); event.setGreen(0.028F); event.setBlue(0.042F); }
                 case "treehouse" -> { event.setRed(0.94F); event.setGreen(0.83F); event.setBlue(0.62F); }
                 case "last_campfire" -> { event.setRed(0.45F); event.setGreen(0.42F); event.setBlue(0.50F); }
                 case "unpacked_bedroom" -> { event.setRed(0.92F); event.setGreen(0.81F); event.setBlue(0.64F); }

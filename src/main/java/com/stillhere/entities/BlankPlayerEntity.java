@@ -47,7 +47,7 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
     private int lookedCountdownTicks = -1;
 
     private int chaseTimer = 0;
-    private int chaseStartTick = 360; // ~18s exploration & sighting buildup before chase starts
+    private int chaseStartTick = 140; // Punchy ~7s sighting buildup before relentless chase starts!
     private boolean chaseStarted = false;
 
     public BlankPlayerEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -58,7 +58,7 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
         this.whiteoutChaser = chaser;
         if (chaser) this.distantOverworldStalker = false;
         this.chaseTimer = 0;
-        this.chaseStartTick = 360;
+        this.chaseStartTick = 140;
         this.chaseStarted = false;
         this.setAnimState(STATE_STAND);
     }
@@ -112,26 +112,24 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
         double dist = dir.length();
 
         if (!chaseStarted) {
-            if (chaseTimer == 60) {
-                StillHereNetworking.sendFakeSubtitle(sp, "Something stands still past the cobalt creek", 0, 0, 1, 90);
-            } else if (chaseTimer == 150) {
+            if (chaseTimer == 30) {
+                StillHereNetworking.sendFakeSubtitle(sp, "Something stands still past the cobalt creek", 0, 0, 1, 70);
+            } else if (chaseTimer == 70) {
                 setAnimState(STATE_HEAD_SNAP);
-                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_GLITCH_STATIC.get(), SoundSource.HOSTILE, 0.9f, 0.85f);
-                StillHereNetworking.sendViewport(sp, "DON'T RUN", 0xFFFFFF, 0, 75, 2.5f);
-            } else if (chaseTimer == 260) {
+                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_GLITCH_STATIC.get(), SoundSource.HOSTILE, 1.05f, 0.85f);
+                StillHereNetworking.sendViewport(sp, "DON'T RUN", 0xFFFFFF, 0, 55, 2.8f);
+            } else if (chaseTimer == 115) {
                 setAnimState(STATE_JITTER);
-                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_HEAVY_BREATH.get(), SoundSource.HOSTILE, 0.85f, 0.78f);
-                StillHereNetworking.sendViewport(sp, "YOU KNOW WHO THIS IS", 0xFFE5E5, 1, 80, 3.2f);
-            } else if (chaseTimer == 340) {
-                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.0f, 0.88f);
+                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_HEAVY_BREATH.get(), SoundSource.HOSTILE, 1.05f, 0.78f);
+                StillHereNetworking.sendViewport(sp, "YOU KNOW WHO THIS IS", 0xFFE5E5, 1, 55, 3.5f);
             }
 
-            if (chaseTimer >= chaseStartTick || (chaseTimer >= 200 && dist < 8.5)) {
+            if (chaseTimer >= chaseStartTick || (chaseTimer >= 60 && dist < 10.5)) {
                 chaseStarted = true;
                 chaseStartTick = chaseTimer;
                 setAnimState(STATE_CHASE);
-                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_GLITCH_STATIC.get(), SoundSource.HOSTILE, 1.15f, 0.8f);
-                StillHereNetworking.sendViewport(sp, "IT'S MOVING", 0xFFBBBB, 0, 65, 4.0f);
+                sp.level().playSound(null, sp.blockPosition(), ModSounds.SFX_STATIC_SNAP.get(), SoundSource.HOSTILE, 1.35f, 0.82f);
+                StillHereNetworking.sendViewport(sp, "IT'S MOVING", 0xFFBBBB, 0, 55, 4.5f);
             }
             return;
         }
@@ -139,7 +137,7 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
         int chaseElapsed = chaseTimer - chaseStartTick;
         setAnimState(STATE_CHASE);
 
-        double speed = Math.min(0.35, 0.272 + (chaseElapsed / 700.0) * 0.075);
+        double speed = Math.min(0.37, 0.295 + (chaseElapsed / 420.0) * 0.075);
         if (dist > 0.1) {
             Vec3 step = dir.normalize().scale(speed);
             this.setDeltaMovement(step.x, this.getDeltaMovement().y, step.z);
@@ -148,17 +146,17 @@ public class BlankPlayerEntity extends AbstractStillHereEntity {
         if (chaseTimer % 2 == 0) {
             sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.0, this.getZ(), 5, 0.3, 0.6, 0.3, 0.01);
         }
-        if (chaseElapsed == 200) {
-            StillHereNetworking.sendViewport(sp, "IT WAS YOUR TURN TO STAY", 0xFF3A3A, 0, 75, 4.5f);
-            StillHereNetworking.syncStateWithTransient(sp, data, 0, 1, 0.75f, 45, false, 0, 0, 0, false);
+        if (chaseElapsed == 120) {
+            StillHereNetworking.sendViewport(sp, "IT WAS YOUR TURN TO STAY", 0xFF3A3A, 0, 60, 4.5f);
+            StillHereNetworking.syncStateWithTransient(sp, data, 0, 1, 0.75f, 40, false, 0, 0, 0, false);
+        } else if (chaseElapsed == 280) {
+            StillHereNetworking.sendViewport(sp, "WHY DID YOU LEAVE US IN THE DARK", 0xFFFFFF, 0, 65, 6.0f);
+            StillHereNetworking.syncStateWithTransient(sp, data, 0, 3, 0.9f, 45, false, 0, 0, 0, false);
         } else if (chaseElapsed == 440) {
-            StillHereNetworking.sendViewport(sp, "WHY DID YOU LEAVE US IN THE DARK", 0xFFFFFF, 0, 80, 6.0f);
-            StillHereNetworking.syncStateWithTransient(sp, data, 0, 3, 0.9f, 55, false, 0, 0, 0, false);
-        } else if (chaseElapsed == 640) {
-            StillHereNetworking.syncStateWithTransient(sp, data, 45, 3, 1.0f, 65, false, 0, 0, 0, false);
+            StillHereNetworking.syncStateWithTransient(sp, data, 35, 3, 1.0f, 55, false, 0, 0, 0, false);
         }
 
-        if (dist < 2.2 || chaseTimer >= 1500) {
+        if (dist < 2.2 || chaseTimer >= 760) {
             setAnimState(STATE_GRAB);
             SoundDirector.playJumpscareSignature(sp, "blank_player");
             StillHereNetworking.sendClientUi(sp, "ENTITY_JUMPSCARE", "blank_player", 18);

@@ -89,7 +89,7 @@ public final class StillHereCommands {
                         default -> StillHereConfig.COMMON.allowLethalEvents.get() ? "ON" : "OFF (config)";
                     };
                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "[stillhere v1.6.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
+                            "[stillhere v1.7.0] Phase %d | Stage %d | ClingBand %s | Pace %s | Closure %s%n" +
                             "Meters -> Terror: %.1f | Ache: %.1f | Guilt: %.1f | Cling: %.1f | Corruption: %.1f%%%n" +
                             "Events fired: %d/145 | Structures: %d/26 | Realms: %d/14 | Empathy: %d%n" +
                             "Lethality: %s | InvMode: %s | Post-Death Mercy remaining: %ds",

@@ -83,7 +83,7 @@ public final class ModEntities {
         event.put(OUTLINE.get(), AbstractStillHereEntity.createBaseAttributes().build());
         event.put(BLANK_PLAYER.get(), AbstractStillHereEntity.createBaseAttributes().build());
         event.put(REMEMBER.get(), AbstractStillHereEntity.createBaseAttributes().build());
-        event.put(NULL_CHUNK.get(), AbstractStillHereEntity.createBaseAttributes().build());
+        event.put(NULL_CHUNK.get(), NullChunkEntity.createNullChunkAttributes().build());
         event.put(OLD_FRIEND.get(), AbstractStillHereEntity.createBaseAttributes().build());
         event.put(THE_HOST.get(), AbstractStillHereEntity.createBaseAttributes().build());
         event.put(SEEN.get(), SeenEntity.createSeenAttributes().build());

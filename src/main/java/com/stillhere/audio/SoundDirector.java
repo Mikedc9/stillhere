@@ -60,16 +60,17 @@ public final class SoundDirector {
     }
 
     public static void playSnapBoom(ServerPlayer player) {
-        duckMusic(player, 75);
-        playSfx(player, ModSounds.SFX_JUMPSCARE_SNAP.get(), 1.45f, 0.96f);
+        StillHereNetworking.sendClientUi(player, "JUMPSCARE_DUCK", "", 75);
+        player.level().playSound(null, player.blockPosition(), ModSounds.SFX_JUMPSCARE_SNAP.get(), SoundSource.HOSTILE, 1.95f, 0.96f);
+        player.level().playSound(null, player.blockPosition(), ModSounds.SFX_METALLIC_SCREECH_SLAM.get(), SoundSource.HOSTILE, 1.75f, 1.0f);
     }
 
     /**
-     * Plays the distinct, remastered horror jumpscare audio signature for the named entity
-     * while aggressively ducking music & ambient channels so the silence-cut impact hits hard.
+     * Plays a brutal dual-layered horror jumpscare audio signature (entity signature + loud shriek/slam layer)
+     * while aggressively ducking music & ambient channels so the silence-cut impact makes players jump!
      */
     public static void playJumpscareSignature(ServerPlayer player, String entityKey) {
-        StillHereNetworking.sendClientUi(player, "JUMPSCARE_DUCK", "", 65);
+        StillHereNetworking.sendClientUi(player, "JUMPSCARE_DUCK", "", 75);
         String key = entityKey != null ? entityKey.toLowerCase() : "";
         SoundEvent sig = switch (key) {
             case "seen" -> ModSounds.SFX_JUMPSCARE_SEEN.get();
@@ -78,7 +79,15 @@ public final class SoundDirector {
             case "null_chunk" -> ModSounds.SFX_JUMPSCARE_NULL_CHUNK.get();
             default -> ModSounds.SFX_JUMPSCARE_SNAP.get();
         };
-        player.level().playSound(null, player.blockPosition(), sig, SoundSource.HOSTILE, 1.5f, 1.0f);
+        SoundEvent layer2 = switch (key) {
+            case "seen" -> ModSounds.SFX_SCREAM_SHRIEK_LOUD.get();
+            case "unseen" -> ModSounds.SFX_STATIC_BURST_SCREAM.get();
+            case "blank_player" -> ModSounds.SFX_WHISPER_CHOIR_BURST.get();
+            case "null_chunk" -> ModSounds.SFX_CORRIDOR_ROAR_STINGER.get();
+            default -> ModSounds.SFX_METALLIC_SCREECH_SLAM.get();
+        };
+        player.level().playSound(null, player.blockPosition(), sig, SoundSource.HOSTILE, 2.0f, 1.0f);
+        player.level().playSound(null, player.blockPosition(), layer2, SoundSource.HOSTILE, 1.85f, 1.0f);
     }
 
     private SoundDirector() {

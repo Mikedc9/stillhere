@@ -191,5 +191,13 @@
   "subtitles.stillhere.sfx.behind_exhale": "Low breath exhales behind you",
   "subtitles.stillhere.sfx.wrong_mob_vocal": "An animal makes a hollow wrong sound",
   "subtitles.stillhere.sfx.corrupted_animal_screech": "Animal shrieks unnaturally",
-  "subtitles.stillhere.sfx.breaker_pop": "Electrical breaker snaps out"
+  "subtitles.stillhere.sfx.breaker_pop": "Electrical breaker snaps out",
+  "subtitles.stillhere.sfx.scream_shriek_loud": "Ear-splitting shriek erupts",
+  "subtitles.stillhere.sfx.metallic_screech_slam": "Metal screeches and slams violently",
+  "subtitles.stillhere.sfx.corridor_roar_stinger": "Hollow monster roar echoes down the hallway",
+  "subtitles.stillhere.sfx.neck_crack_lunge": "Bone snaps sharply in the dark",
+  "subtitles.stillhere.sfx.static_burst_scream": "Blinding static burst screams",
+  "subtitles.stillhere.sfx.whisper_choir_burst": "Overlapping whispers surge around you",
+  "subtitles.stillhere.sfx.door_bang_violent": "Something bangs violently on the door",
+  "subtitles.stillhere.sfx.breath_in_ear_loud": "Raspy breath slams right against your ear"
 }

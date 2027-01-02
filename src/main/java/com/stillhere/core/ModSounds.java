@@ -103,6 +103,16 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_CORRUPTED_ANIMAL_SCREECH = reg("sfx.corrupted_animal_screech");
     public static final DeferredHolder<SoundEvent, SoundEvent> SFX_BREAKER_POP = reg("sfx.breaker_pop");
 
+    // v1.7.0 8 New LOUD Chair-Jumping Horror SFX (55 total SFX!)
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_SCREAM_SHRIEK_LOUD = reg("sfx.scream_shriek_loud");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_METALLIC_SCREECH_SLAM = reg("sfx.metallic_screech_slam");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_CORRIDOR_ROAR_STINGER = reg("sfx.corridor_roar_stinger");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_NECK_CRACK_LUNGE = reg("sfx.neck_crack_lunge");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_STATIC_BURST_SCREAM = reg("sfx.static_burst_scream");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_WHISPER_CHOIR_BURST = reg("sfx.whisper_choir_burst");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_DOOR_BANG_VIOLENT = reg("sfx.door_bang_violent");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SFX_BREATH_IN_EAR_LOUD = reg("sfx.breath_in_ear_loud");
+
     public static final ResourceKey<JukeboxSong> TAPE_04_SUNDAY_SONG = ResourceKey.create(
             Registries.JUKEBOX_SONG,
             ResourceLocation.fromNamespaceAndPath(StillHereMod.MOD_ID, "tape_04_sunday")

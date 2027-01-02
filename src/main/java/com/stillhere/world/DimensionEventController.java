@@ -30,10 +30,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -317,7 +320,7 @@ public final class DimensionEventController {
     }
 
     // =========================================================================
-    // EVENT #102 — ZERO LIGHT (Subterranean Hunting Maze)
+    // EVENT #102 — ZERO LIGHT (v1.7.0 Repeating, Turning Labyrinth from zero_light_corridor.nbt!)
     // =========================================================================
     public static boolean enterZeroLight(ServerPlayer player) {
         ServerLevel dim = player.server.getLevel(ZERO_LIGHT_DIM);
@@ -329,81 +332,158 @@ public final class DimensionEventController {
         data.visitRealm("zero_light");
         data.setEvent102Fired(true);
 
-        SoundDirector.playSfx(player, ModSounds.SFX_FUSE_POP.get(), 1.1f, 0.9f);
+        SoundDirector.playSfx(player, ModSounds.SFX_FUSE_POP.get(), 1.25f, 0.85f);
         StillHereNetworking.syncStateWithTransient(player, data, 0, 2, 0.95f, 10, false, 0, 0, 0, false);
 
         int y0 = 1;
         Session s = new Session();
         s.kind = "zero_light";
 
-        for (var e : dim.getEntitiesOfClass(NullChunkEntity.class, new AABB(-40, -4, -10, 40, 20, 65))) e.discard();
+        for (var e : dim.getEntitiesOfClass(NullChunkEntity.class, new AABB(-40, -4, -20, 90, 20, 80))) e.discard();
 
-        // Winding flooded stone-brick corridor (L-bend + long final hall to glowing oak door at x=12, z=44)
-        // Segment 1: x=-1..1, z=0..22
-        buildCorridorBox(dim, -2, y0, -1, 2, y0 + 4, 23);
-        // Segment 2: x=0..13, z=20..22
-        buildCorridorBox(dim, -1, y0, 19, 14, y0 + 4, 23);
-        // Segment 3: x=11..13, z=21..46
-        buildCorridorBox(dim, 10, y0, 20, 14, y0 + 4, 47);
+        // Build a disorienting 3x3 hub repeating labyrinth stamped directly from `stillhere:zero_light_corridor`
+        // (each corridor segment is 4x5x27 with 2x3 interior walkway + redstone wall torches; hub stride = 24 blocks)
+        var templateOpt = dim.getStructureManager().get(
+                ResourceLocation.fromNamespaceAndPath(StillHereMod.MOD_ID, "zero_light_corridor"));
 
-        // Ankle-deep water along corridor floor
-        for (int z = 0; z <= 22; z++) dim.setBlock(new BlockPos(0, y0, z), Blocks.WATER.defaultBlockState(), 3);
-        for (int x = 0; x <= 12; x++) dim.setBlock(new BlockPos(x, y0, 21), Blocks.WATER.defaultBlockState(), 3);
-        for (int z = 21; z <= 44; z++) dim.setBlock(new BlockPos(12, y0, z), Blocks.WATER.defaultBlockState(), 3);
+        boolean[][] connSouth = new boolean[3][3];
+        boolean[][] connEast = new boolean[3][3];
+        // Twisting, looping maze with multiple turns & branches so players genuinely get lost!
+        connSouth[0][0] = true; connSouth[0][1] = true;
+        connSouth[1][0] = true; connSouth[1][1] = true;
+        connSouth[2][0] = true; connSouth[2][1] = true;
+        // Intentionally wall off (0,0)->(1,0) so you must navigate deeper turns & loops!
+        connEast[0][1] = true; connEast[1][1] = true;
+        connEast[1][0] = true;
+        connEast[0][2] = true; connEast[1][2] = true;
 
-        // Sputtering redstone lamps down the ceiling that pop out slowly over ~2 minutes!
-        BlockPos[] lampList = {
-                new BlockPos(0, y0 + 3, 4), new BlockPos(0, y0 + 3, 10),
-                new BlockPos(0, y0 + 3, 16), new BlockPos(3, y0 + 3, 21),
-                new BlockPos(9, y0 + 3, 21), new BlockPos(12, y0 + 3, 27),
-                new BlockPos(12, y0 + 3, 33), new BlockPos(12, y0 + 3, 39)
-        };
-        for (BlockPos lp : lampList) {
-            dim.setBlock(lp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true), 3);
-            dim.setBlock(lp.above(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
-            s.lamps.add(lp);
+        if (templateOpt.isPresent()) {
+            var tpl = templateOpt.get();
+            StructurePlaceSettings nsSettings = new StructurePlaceSettings()
+                    .setRotation(Rotation.NONE).setIgnoreEntities(true)
+                    .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
+            StructurePlaceSettings ewSettings = new StructurePlaceSettings()
+                    .setRotation(Rotation.COUNTERCLOCKWISE_90).setIgnoreEntities(true)
+                    .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
+            StructurePlaceSettings westSpurSettings = new StructurePlaceSettings()
+                    .setRotation(Rotation.CLOCKWISE_90).setIgnoreEntities(true)
+                    .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
+
+            for (int gx = 0; gx < 3; gx++) {
+                for (int gz = 0; gz < 3; gz++) {
+                    if (gz < 2 && connSouth[gx][gz]) {
+                        BlockPos p = new BlockPos(gx * 24, y0, gz * 24 + 1);
+                        tpl.placeInWorld(dim, p, p, nsSettings, dim.getRandom(), 2);
+                    }
+                    if (gx < 2 && connEast[gx][gz]) {
+                        BlockPos p = new BlockPos(gx * 24 + 1, y0, gz * 24 + 3);
+                        tpl.placeInWorld(dim, p, p, ewSettings, dim.getRandom(), 2);
+                    }
+                }
+            }
+            // Two deceptive dead-end corridor spurs so players turn down them and have to turn back!
+            BlockPos westSpur = new BlockPos(2, y0, 24);
+            tpl.placeInWorld(dim, westSpur, westSpur, westSpurSettings, dim.getRandom(), 2);
+            BlockPos eastSpur = new BlockPos(2 * 24 + 1, y0, 3);
+            tpl.placeInWorld(dim, eastSpur, eastSpur, ewSettings, dim.getRandom(), 2);
+
+            // Seal the dead-end tips cleanly with stone bricks & a fake WRONG_DOOR trap on the west spur
+            for (int dy = 1; dy <= 3; dy++) {
+                for (int dz = 24; dz <= 27; dz++) {
+                    dim.setBlock(new BlockPos(-24, y0 + dy, dz), Blocks.CRACKED_STONE_BRICKS.defaultBlockState(), 2);
+                }
+                for (int dz = 0; dz <= 3; dz++) {
+                    dim.setBlock(new BlockPos(74, y0 + dy, dz), Blocks.MOSSY_STONE_BRICKS.defaultBlockState(), 2);
+                }
+            }
+            dim.setBlock(new BlockPos(-23, y0 + 1, 25), ModBlocks.WRONG_DOOR.get().defaultBlockState()
+                    .setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 2);
+            dim.setBlock(new BlockPos(-23, y0 + 2, 25), ModBlocks.WRONG_DOOR.get().defaultBlockState()
+                    .setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 2);
+            WorldSignHelper.placeSign(dim, new BlockPos(72, y0 + 1, 1), 4, "", "WRONG WAY", "TURN AROUND", "");
+        } else {
+            // Safe fallback if template missing
+            buildCorridorBox(dim, 0, y0 + 1, 0, 51, y0 + 4, 51);
         }
-        // Subtle diegetic floor-edge soul lanterns sitting solidly on mossy cobble so walls & water stay legible even after lamps pop
-        BlockPos[] guideLanterns = {
-                new BlockPos(-1, y0, 7), new BlockPos(1, y0, 15),
-                new BlockPos(6, y0, 20), new BlockPos(11, y0, 26),
-                new BlockPos(13, y0, 34), new BlockPos(11, y0, 41)
-        };
-        for (BlockPos gl : guideLanterns) {
-            dim.setBlock(gl, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
+
+        // Build clean matching weathered stone-brick 4x5x4 junction hubs at all 9 grid corners
+        // (eliminates any bedrock end-caps from the template and opens clean 2x3 doorways along connected edges!)
+        for (int gx = 0; gx < 3; gx++) {
+            for (int gz = 0; gz < 3; gz++) {
+                boolean openN = gz > 0 && connSouth[gx][gz - 1];
+                boolean openS = gz < 2 && connSouth[gx][gz];
+                boolean openW = (gx > 0 && connEast[gx - 1][gz]) || (gx == 0 && gz == 1); // west dead-end spur at (0,1)
+                boolean openE = (gx < 2 && connEast[gx][gz]) || (gx == 2 && gz == 0);     // east dead-end spur at (2,0)
+                buildZeroLightHub(dim, gx * 24, y0, gz * 24, openN, openS, openW, openE);
+            }
         }
 
-        // Single dimly glowing wooden oak exit door at (12, y0+1, 46)
-        dim.setBlock(new BlockPos(12, y0, 45), Blocks.OAK_PLANKS.defaultBlockState(), 3);
-        dim.setBlock(new BlockPos(12, y0 + 1, 46), Blocks.OAK_DOOR.defaultBlockState()
+        // Single dimly glowing wooden exit door tucked deep at Hub (2, 2) South wall (49, y0+1, 51)
+        int ex = 2 * 24;
+        int ez = 2 * 24;
+        dim.setBlock(new BlockPos(ex + 1, y0 + 1, ez + 3), Blocks.OAK_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
-        dim.setBlock(new BlockPos(12, y0 + 2, 46), Blocks.OAK_DOOR.defaultBlockState()
+        dim.setBlock(new BlockPos(ex + 1, y0 + 2, ez + 3), Blocks.OAK_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
-        dim.setBlock(new BlockPos(12, y0 + 3, 45), Blocks.GLOWSTONE.defaultBlockState(), 3);
+        dim.setBlock(new BlockPos(ex + 2, y0 + 1, ez + 2), Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
 
-        // Spawn full-black NULL_CHUNK waiting down the corridor at the bend
+        // Collect corridor redstone torches so a few can pop out dramatically behind the player!
+        for (int x = -22; x <= 72; x += 2) {
+            for (int z = 0; z <= 52; z += 2) {
+                BlockPos tp = new BlockPos(x, y0 + 2, z);
+                if (dim.getBlockState(tp).is(Blocks.REDSTONE_WALL_TORCH)) {
+                    s.lamps.add(tp);
+                }
+            }
+        }
+
+        // Spawn NULL_CHUNK in the heart of the maze at Hub (1, 1) — uses real navigation (NEVER clips through walls!)
         NullChunkEntity hunter = ModEntities.NULL_CHUNK.get().create(dim);
         if (hunter != null) {
-            hunter.moveTo(12.5, y0 + 1, 34.5, 180.0F, 0.0F);
+            hunter.moveTo(26.0, y0 + 1.0, 26.0, 180.0F, 0.0F);
+            hunter.setZeroLightHunter(true);
             hunter.setAnimState(NullChunkEntity.STATE_UNFOLD);
             dim.addFreshEntity(hunter);
             s.hunterUuid = hunter.getUUID();
         }
 
-        DimensionTransition tr = new DimensionTransition(dim, new Vec3(0.5, y0 + 1.0, 1.5), Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING);
+        DimensionTransition tr = new DimensionTransition(dim, new Vec3(2.0, y0 + 1.0, 2.0), Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING);
         ServerPlayer moved = (ServerPlayer) player.changeDimension(tr);
         if (moved == null) moved = player;
 
-        // Give single dying torch if offhand is empty
-        if (moved.getOffhandItem().isEmpty()) {
-            moved.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(Items.REDSTONE_TORCH));
-        }
-
         SESSIONS.put(moved.getUUID(), s);
         SoundDirector.playTrack(moved, "under_the_floor");
-        StillHereNetworking.sendViewport(moved, "FIND THE WOODEN DOOR.", 0xFFBBBB, 0, 75, 2.5f);
+        StillHereNetworking.sendViewport(moved, "FIND THE WOODEN DOOR.", 0xFFBBBB, 0, 60, 3.0f);
         StillHereNetworking.syncState(moved, data);
         return true;
+    }
+
+    private static void buildZeroLightHub(ServerLevel dim, int hx, int y0, int hz,
+                                          boolean openN, boolean openS, boolean openW, boolean openE) {
+        for (int dx = 0; dx < 4; dx++) {
+            for (int dz = 0; dz < 4; dz++) {
+                // Weathered cobbled floor (y0) & spruce ceiling (y0+4) matching zero-light.nbt
+                BlockState floor = ((dx + dz) % 5 == 0) ? ModBlocks.STATIC_STONE.get().defaultBlockState()
+                        : ((dx + dz) % 2 == 0 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.MOSSY_COBBLESTONE.defaultBlockState());
+                dim.setBlock(new BlockPos(hx + dx, y0, hz + dz), floor, 2);
+                dim.setBlock(new BlockPos(hx + dx, y0 + 4, hz + dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+
+                for (int dy = 1; dy <= 3; dy++) {
+                    boolean isWall = dx == 0 || dx == 3 || dz == 0 || dz == 3;
+                    boolean open = (dz == 0 && openN && (dx == 1 || dx == 2))
+                            || (dz == 3 && openS && (dx == 1 || dx == 2))
+                            || (dx == 0 && openW && (dz == 1 || dz == 2))
+                            || (dx == 3 && openE && (dz == 1 || dz == 2));
+                    if (!isWall || open) {
+                        dim.setBlock(new BlockPos(hx + dx, y0 + dy, hz + dz), Blocks.AIR.defaultBlockState(), 2);
+                    } else {
+                        BlockState wall = ((dx + dy + dz) % 3 == 0) ? Blocks.CRACKED_STONE_BRICKS.defaultBlockState()
+                                : ((dx + dy + dz) % 3 == 1 ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState());
+                        dim.setBlock(new BlockPos(hx + dx, y0 + dy, hz + dz), wall, 2);
+                    }
+                }
+            }
+        }
     }
 
     private static void buildCorridorBox(ServerLevel dim, int x1, int y1, int z1, int x2, int y2, int z2) {
@@ -576,8 +656,8 @@ public final class DimensionEventController {
                 s.peacefulTicks = 410;
             }
 
-            // Reward peaceful stillness (~22s = 440 ticks) while letting the player linger peacefully (~60-110s)!
-            if (!s.rewardGranted && s.peacefulTicks >= 440) {
+            // Reward peaceful stillness (~14s = 280 ticks) with quick 2s sneak exit or ~48s gentle return
+            if (!s.rewardGranted && s.peacefulTicks >= 280) {
                 s.rewardGranted = true;
                 data.addGuilt(-8.0, null);
                 data.addAche(10.0);
@@ -587,17 +667,16 @@ public final class DimensionEventController {
                 }
                 com.stillhere.core.AdvancementHelper.checkRealmMilestones(player, data);
                 SoundDirector.playSfx(player, ModSounds.SFX_WARM_CHIME.get(), 0.75f, 0.96f);
-                StillHereNetworking.sendViewport(player, "stay as long as you want. walk to the fence or sneak 3s to leave.", 0xF5EFE6, 3, 120, 0.0f);
+                StillHereNetworking.sendViewport(player, "walk to the fence or sneak 2s to head home.", 0xF5EFE6, 3, 95, 0.0f);
             }
         }
 
-        // Player-paced exit after keepsake earned (sneak 3s) OR gentle automatic fade home at ~100s (2000 ticks)
         if (s.rewardGranted) {
             if (player.isShiftKeyDown()) {
                 s.sneakExitTicks++;
-                if (s.sneakExitTicks >= 60) {
+                if (s.sneakExitTicks >= 40) {
                     SoundDirector.playSfx(player, ModSounds.SFX_DOG_WHIMPER.get(), 0.75f, 0.92f);
-                    StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 115, 0.0f);
+                    StillHereNetworking.sendViewport(player, "you'll come back... right?", 0xF5EFE6, 0, 95, 0.0f);
                     returnToOrigin(player, false);
                     return;
                 }
@@ -605,7 +684,7 @@ public final class DimensionEventController {
                 s.sneakExitTicks = 0;
             }
         }
-        if (s.ticks >= 2000) {
+        if (s.ticks >= 960) {
             if (!s.rewardGranted) {
                 data.addGuilt(-5.0, null);
                 data.addAche(8.0);
@@ -645,65 +724,60 @@ public final class DimensionEventController {
     }
 
     private static void tickZeroLight(ServerLevel level, ServerPlayer player, StillHereSavedData data, Session s) {
-        // Escape check: reached the warmly glowing wooden oak door at (12, y, 45+)
-        if (player.getX() > 10.0 && player.getZ() >= 44.0) {
-            SoundDirector.playSfx(player, ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.0f, 1.0f);
-            StillHereNetworking.sendViewport(player, "YOU MADE IT OUT.", 0xE8F0E8, 0, 75, 0.5f);
+        // Escape check: reached the dimly glowing wooden exit door at Hub (2, 2) (x=48..51, z=48..52)
+        if (player.getX() >= 47.0 && player.getX() <= 52.0 && player.getZ() >= 48.5) {
+            SoundDirector.playSfx(player, ModSounds.SFX_HEAVY_DOOR_SLAM.get(), 1.3f, 0.95f);
+            StillHereNetworking.sendViewport(player, "YOU MADE IT OUT.", 0xE8F0E8, 0, 65, 0.5f);
             returnToOrigin(player, false);
             return;
         }
 
-        // Dramatic text, mid-corridor scares & lamp pop-out cadence across ~150s hunt duration
-        if (s.ticks == 80) {
-            SoundDirector.playBinauralBehind(player, ModSounds.SFX_SPRINT_STEPS.get(), 1.05f, 0.85f, -1.1, 1.5);
-            StillHereNetworking.sendViewport(player, "HEAR THAT?", 0xFFDDDD, 0, 65, 2.2f);
-        } else if (s.ticks == 340 || s.ticks == 780) {
-            // Sudden peripheral shadow dart + behind-shoulder wet breath!
-            SoundDirector.playBinauralBehind(player, ModSounds.SFX_BEHIND_EXHALE.get(), 1.2f, 0.72f, s.ticks == 340 ? -1.2 : 1.2, 1.0);
-            StillHereNetworking.sendClientUi(player, "PERIPHERAL_DART", s.ticks == 340 ? "left" : "right", 16);
-            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 7);
-        } else if (s.ticks == 420) {
-            StillHereNetworking.sendViewport(player, "DON'T BLINK", 0xFFFFFF, 0, 65, 3.0f);
-        } else if (s.ticks == 960) {
-            StillHereNetworking.sendClientUi(player, "EDGE_HANDS", "", 110);
-            StillHereNetworking.sendViewport(player, "NO ONE CAN HEAR YOU DOWN HERE.", 0xFF6666, 0, 80, 3.8f);
-        } else if (s.ticks == 1680) {
-            SoundDirector.playBinauralBehind(player, ModSounds.SFX_HEAVY_BREATH.get(), 1.15f, 0.74f, 0.0, 1.1);
-            StillHereNetworking.sendViewport(player, "THE DOOR IS FURTHER THAN YOU REMEMBERED.", 0xFF9999, 0, 80, 4.0f);
+        // Tighter, scarier ~65s (1300-tick) corridor hunt with zero dead time!
+        if (s.ticks == 60) {
+            SoundDirector.playBinauralBehind(player, ModSounds.SFX_SPRINT_STEPS.get(), 1.15f, 0.85f, -1.1, 1.5);
+            StillHereNetworking.sendViewport(player, "HEAR THAT?", 0xFFDDDD, 0, 55, 2.6f);
+        } else if (s.ticks == 220 || s.ticks == 540 || s.ticks == 880) {
+            SoundDirector.playBinauralBehind(player, ModSounds.SFX_BREATH_IN_EAR_LOUD.get(), 1.65f, 0.92f, (s.ticks % 440 == 0) ? -1.1 : 1.1, 0.8);
+            StillHereNetworking.sendClientUi(player, "PERIPHERAL_DART", (s.ticks % 440 == 0) ? "left" : "right", 16);
+            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 8);
+        } else if (s.ticks == 340) {
+            SoundDirector.playSfx(player, ModSounds.SFX_WHISPER_CHOIR_BURST.get(), 1.5f, 0.92f);
+            StillHereNetworking.sendViewport(player, "DON'T TURN THE WRONG CORNER.", 0xFFFFFF, 0, 60, 3.4f);
+        } else if (s.ticks == 660) {
+            SoundDirector.playSfx(player, ModSounds.SFX_DOOR_BANG_VIOLENT.get(), 1.55f, 0.88f);
+            StillHereNetworking.sendClientUi(player, "EDGE_HANDS", "", 90);
+            StillHereNetworking.sendViewport(player, "IT KNOWS THESE HALLWAYS.", 0xFF5555, 0, 65, 4.2f);
+        } else if (s.ticks == 980) {
+            SoundDirector.playBinauralBehind(player, ModSounds.SFX_CORRIDOR_ROAR_STINGER.get(), 1.7f, 0.86f, 0.0, 1.0);
+            StillHereNetworking.sendViewport(player, "IT'S RIGHT BEHIND YOU.", 0xFF3333, 0, 65, 4.8f);
         }
 
-        // Pop redstone lamps slowly one by one every 16s (320 ticks) over ~128s
-        if (s.ticks >= 180 && (s.ticks - 180) % 320 == 0 && s.poppedLamps < s.lamps.size()) {
+        // Pop out corridor redstone torches periodically behind the player so the maze grows darker
+        if (s.ticks >= 120 && (s.ticks - 120) % 140 == 0 && s.poppedLamps < s.lamps.size()) {
             BlockPos lp = s.lamps.get(s.poppedLamps++);
-            level.setBlock(lp.above(), Blocks.STONE_BRICKS.defaultBlockState(), 3);
-            level.setBlock(lp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false), 3);
-            SoundDirector.playSfx(player, ModSounds.SFX_LIGHTBULB_POP.get(), 1.25f, 0.80f);
-            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 5);
+            if (level.getBlockState(lp).is(Blocks.REDSTONE_WALL_TORCH)) {
+                level.setBlock(lp, Blocks.AIR.defaultBlockState(), 3);
+                SoundDirector.playSfx(player, ModSounds.SFX_BREAKER_POP.get(), 1.15f, 0.80f);
+                StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "", 5);
+            }
         }
 
-        // Stalking NULL_CHUNK hunt; catch or 150s (3000 ticks) timeout triggers jumpscare ambush
-        boolean caught = s.ticks >= 3000;
+        // NULL_CHUNK hunts through corridors via real PathfinderMob navigation (NEVER walks through walls!)
+        boolean caught = s.ticks >= 1300;
         if (!caught && s.hunterUuid != null) {
             var ent = level.getEntity(s.hunterUuid);
-            if (ent instanceof NullChunkEntity nc) {
-                if (s.ticks > 100 && s.ticks % 28 == 0) {
-                    Vec3 dir = player.position().subtract(nc.position());
-                    if (dir.length() > 2.2) {
-                        Vec3 step = dir.normalize().scale(0.95);
-                        nc.setPos(nc.getX() + step.x, nc.getY(), nc.getZ() + step.z);
-                    }
-                }
-                if (nc.distanceTo(player) < 2.2) caught = true;
+            if (ent instanceof NullChunkEntity nc && nc.isAlive()) {
+                if (nc.distanceTo(player) < 2.25) caught = true;
             }
         }
 
         if (caught) {
             SoundDirector.playJumpscareSignature(player, "null_chunk");
-            StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "null_chunk", 20);
-            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "null_chunk", 10);
+            StillHereNetworking.sendClientUi(player, "ENTITY_JUMPSCARE", "null_chunk", 22);
+            StillHereNetworking.sendClientUi(player, "CAMERA_PUNCH", "null_chunk", 12);
             boolean killed = LethalityEngine.resolveCatch(
                     player, LethalityEngine.LEFT_IN_DARK, false, false,
-                    "SOMETHING DRAGGED YOU OUT OF THE DARK.");
+                    "SOMETHING CAUGHT YOU IN THE DARK.");
             if (!killed) {
                 returnToOrigin(player, false);
             } else {
@@ -716,33 +790,32 @@ public final class DimensionEventController {
         // Reached freestanding oak door at Z >= 80.5 -> bright white glare & clean return!
         if (player.getZ() >= 80.5) {
             StillHereNetworking.syncStateWithTransient(player, data, 0, 3, 1.0f, 18, false, 0, 0, 0, false);
-            StillHereNetworking.sendViewport(player, "YOU WEREN'T SUPPOSED TO SEE HOW LITTLE WAS LEFT.", 0xFFFFFF, 0, 105, 1.8f);
-            SoundDirector.playSfx(player, ModSounds.SFX_SNAP_BOOM.get(), 0.9f, 1.1f);
+            StillHereNetworking.sendViewport(player, "YOU WEREN'T SUPPOSED TO SEE HOW LITTLE WAS LEFT.", 0xFFFFFF, 0, 90, 1.8f);
+            SoundDirector.playSfx(player, ModSounds.SFX_SNAP_BOOM.get(), 1.1f, 1.1f);
             returnToOrigin(player, true);
             return;
         }
 
-        // Slower, tenser collapse behind heels (~120s crossing: 1 row every 28 ticks after 6s grace!)
-        if (s.ticks > 120 && s.ticks % 28 == 0 && s.vanishedZ < 81) {
+        // Punchier ~45s bridge collapse behind heels (1 row every 14 ticks after 3s grace!)
+        if (s.ticks > 60 && s.ticks % 14 == 0 && s.vanishedZ < 81) {
             s.vanishedZ++;
             for (int x = -1; x <= 1; x++) {
-                // Clear any lantern/fence above before removing grass so nothing ever floats!
                 level.setBlock(new BlockPos(x, 65, s.vanishedZ), Blocks.AIR.defaultBlockState(), 3);
                 level.setBlock(new BlockPos(x, 64, s.vanishedZ), Blocks.AIR.defaultBlockState(), 3);
                 level.setBlock(new BlockPos(x, 63, s.vanishedZ), Blocks.AIR.defaultBlockState(), 3);
             }
             if (s.vanishedZ % 8 == 0) {
-                SoundDirector.playSfx(player, ModSounds.SFX_TAPE_SKIP.get(), 0.65f, 0.8f);
+                SoundDirector.playSfx(player, ModSounds.SFX_TAPE_SKIP.get(), 0.75f, 0.8f);
             }
         }
-        if (s.ticks == 600) {
-            StillHereNetworking.sendViewport(player, "DON'T LOOK DOWN.", 0xDCEEFF, 0, 75, 1.5f);
-        } else if (s.ticks == 1400) {
-            StillHereNetworking.sendViewport(player, "THE CHUNKS BEHIND YOU ARE GONE.", 0xFFE2E2, 0, 80, 2.2f);
+        if (s.ticks == 260) {
+            StillHereNetworking.sendViewport(player, "DON'T LOOK DOWN.", 0xDCEEFF, 0, 65, 1.5f);
+        } else if (s.ticks == 620) {
+            StillHereNetworking.sendViewport(player, "THE CHUNKS BEHIND YOU ARE GONE.", 0xFFE2E2, 0, 65, 2.5f);
         }
 
-        // Fell into the void or 145s timeout cap
-        if (player.getY() < 52.0 || s.ticks >= 2900) {
+        // Fell into the void or 55s (1100 ticks) cap
+        if (player.getY() < 52.0 || s.ticks >= 1100) {
             boolean killed = LethalityEngine.resolveCatch(
                     player, LethalityEngine.FORGOT_WAY_BACK, false, true,
                     "YOU FELL BEFORE THE WORLD FINISHED LOADING.");
